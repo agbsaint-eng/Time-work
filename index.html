@@ -57,9 +57,10 @@ const cm=el=>{const v=en(el.value).replace(/[^\d]/g,'');el.value=v?cf(+v):''};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const hm=m=>{m=Math.round(m);return fa(Math.floor(m/60))+':'+(m%60<10?'۰':'')+fa(m%60)};
 const MN=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
-const DEF={std:8,tol:10,mh:220,otm:1.4,ltm:1,dd:30,ly:26,base:0};
+const DEF={std:8,tol:10,mh:220,otm:1.4,ltm:1,dd:30,ly:26,base:0,bs:'std'};
 let S=null;try{S=JSON.parse(localStorage.getItem('wh1'))}catch(e){}
-S=S||{};S.emps=S.emps||[];S.recs=S.recs||[];S.adv=S.adv||[];S.set={...DEF,...(S.set||{})};
+const DS=()=>[{id:1,name:'شیفت روز',i:'08:00',o:'16:00'},{id:2,name:'شیفت عصر',i:'16:00',o:'00:00'}];
+S=S||{};S.shifts=S.shifts||DS();S.emps=S.emps||[];S.recs=S.recs||[];S.adv=S.adv||[];S.set={...DEF,...(S.set||{})};
 const save=()=>{try{localStorage.setItem('wh1',JSON.stringify(S))}catch(e){}};
 const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',2200)};
 
@@ -69,15 +70,63 @@ function mlen(y,m){if(m<=6)return 31;if(m<=11)return 30;
  for(let d=19;d<=22;d++){const dt=Date.UTC(y+622,2,d),j=g2j(new Date(dt));if(j[0]==y+1&&j[1]==1&&j[2]==1)return g2j(new Date(dt-864e5))[2]}return 29}
 const now=new Date(),T=g2j(new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())));
 $('#dt').textContent=fa(T[2])+' '+MN[T[1]-1]+' '+fa(T[0]);
-const U={tab:'rec',y:T[0],m:T[1],emp:'',d:T[2],i:'08:00',o:'16:00',t:'w',eid:''};
+const U={tab:'rec',y:T[0],m:T[1],emp:'',d:T[2],i:'08:00',o:'16:00',t:'w',eid:'',sh:'',se:'',shid:'',init:0};
+const WD=['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'];
+const fm=t=>String(t).replace(/\d/g,d=>FD[d]);
+function wd(y,m,d){let b=0;for(let k=17;k<=24;k++){const t=Date.UTC(y+621,2,k),j=g2j(new Date(t));if(j[0]==y&&j[1]==1&&j[2]==1){b=t;break}}
+ let n=d-1;for(let i=1;i<m;i++)n+=mlen(y,i);return (new Date(b+n*864e5).getUTCDay()+1)%7}
+const shName=id=>{const x=S.shifts.find(z=>z.id==id);return x?x.name:''};
+const shTxt=x=>x.name+' ('+fm(x.i)+' تا '+fm(x.o)+')';
+const shOpts=()=>[['','تعطیل / بدون شیفت'],...S.shifts.map(x=>[x.id,shTxt(x)])];
+function applySch(){const e=S.emps.find(x=>x.id==U.emp),sid=e&&e.sch?e.sch[wd(U.y,U.m,U.d)]:'';
+ const x=S.shifts.find(z=>z.id==sid);if(x){U.sh=x.id;U.i=x.i;U.o=x.o}}
+function pick(){if(U.tab=='rec')applySch();render()}
+function setSh(v){U.sh=v;const x=S.shifts.find(z=>z.id==v);if(x){U.i=x.i;U.o=x.o}render()}
+function prev(){
+ if(!U.i||!U.o||U.i==U.o)return '';
+ const e=S.emps.find(x=>x.id==U.emp),c=S.set,sx=S.shifts.find(z=>z.id==U.sh);if(!e)return '';
+ const mins=(tm(U.o)-tm(U.i)+1440)%1440,sd=sx?(tm(sx.o)-tm(sx.i)+1440)%1440:0,stdm=c.bs=='shift'&&sd?sd:c.std*60,df=mins-stdm;
+ let t,cl='mut';
+ if(df>c.tol){t='اضافه‌کاری '+hm(df)+' ← + '+money(df/60*(e.base||c.base||e.salary)/c.mh*c.otm);cl='ok'}
+ else if(df<-c.tol){t='کم‌کاری '+hm(-df)+' ← − '+money(-df/60*e.salary/c.mh*c.ltm);cl='bad'}
+ else t='مطابق ساعت استاندارد؛ بدون اضافه یا کسر';
+ return `<div class="mut" style="margin-top:8px">کارکرد این روز: <b>${hm(mins)}</b> — <span class="${cl}">${t}</span></div>`}
+function shiftBox(){
+ const e=S.emps.find(x=>x.id==U.emp),w=wd(U.y,U.m,U.d),sid=e&&e.sch?e.sch[w]:'',plan=Object.keys((e&&e.sch)||{}).length;
+ const hint=plan?(sid&&shName(sid)?WD[w]+' — برنامه: '+esc(shName(sid)):WD[w]+' — در برنامهٔ هفتگی تعطیل است'):WD[w];
+ return `<label>شیفت</label><select onchange="setSh(this.value)">${opts([['','ساعت دستی'],...S.shifts.map(x=>[x.id,shTxt(x)])],U.sh)}</select><div class="mut" style="margin-top:4px">${hint}</div>`}
+function shiftCards(){
+ const sf=S.shifts.find(x=>x.id==U.shid)||{};
+ if(!U.se||!S.emps.some(e=>e.id==U.se))U.se=S.emps.length?S.emps[0].id:'';
+ const e=S.emps.find(x=>x.id==U.se),sch=(e&&e.sch)||{};
+ return `<div class="card"><h3>تعریف شیفت‌ها</h3>
+ ${S.shifts.map(x=>`<div class="row"><div><b>${esc(x.name)}</b><div class="mut">${fm(x.i)} تا ${fm(x.o)} (${hm((tm(x.o)-tm(x.i)+1440)%1440)})</div></div><span><button class="btn s sm" onclick="U.shid=${x.id};render()">ویرایش</button> <button class="btn s sm" onclick="delShift(${x.id})">حذف</button></span></div>`).join('')||'<div class="mut">شیفتی تعریف نشده</div>'}
+ <h3 style="margin-top:14px">${sf.id?'ویرایش':'افزودن'} شیفت</h3>
+ <label>نام شیفت</label><input id="sn_n" value="${esc(sf.name||'')}" placeholder="مثلاً شیفت عصر">
+ <div class="g2"><div><label>شروع</label><input id="sn_i" type="time" value="${sf.i||'08:00'}"></div><div><label>پایان</label><input id="sn_o" type="time" value="${sf.o||'16:00'}"></div></div>
+ <button class="btn" onclick="saveShift()">ذخیره شیفت</button>${sf.id?'<button class="btn s" onclick="U.shid=\'\';render()">انصراف</button>':''}</div>
+ <div class="card"><h3>برنامهٔ هفتگی پرسنل</h3>
+ ${S.emps.length&&S.shifts.length?`<label>نفر</label><select onchange="U.se=this.value;render()">${opts(S.emps.map(x=>[x.id,esc(x.name)]),U.se)}</select>
+ ${WD.map((n,i)=>`<div class="row"><span>${n}</span><select style="width:64%" onchange="setSch(${i},this.value)">${opts(shOpts(),sch[i]||'')}</select></div>`).join('')}
+ <p class="mut">با انتخاب این فرد و تاریخ در بخش «ثبت»، شیفت همان روز هفته خودکار انتخاب می‌شود. در هر روز می‌توانید شیفت را دستی عوض کنید.</p>`:'<div class="mut">ابتدا پرسنل و شیفت تعریف کنید.</div>'}</div>
+ `}
+function saveShift(){const n=$('#sn_n').value.trim(),i=$('#sn_i').value,o=$('#sn_o').value;
+ if(!n||!i||!o)return toast('نام و ساعت شیفت را وارد کنید');if(i==o)return toast('شروع و پایان یکسان است');
+ const x=S.shifts.find(z=>z.id==U.shid);
+ if(x){x.name=n;x.i=i;x.o=o}else S.shifts.push({id:Date.now(),name:n,i,o});
+ U.shid='';save();render();toast('شیفت ذخیره شد')}
+function delShift(id){if(!confirm('این شیفت حذف شود؟ از برنامهٔ هفتگی پرسنل هم برداشته می‌شود.'))return;
+ S.shifts=S.shifts.filter(x=>x.id!=id);S.emps.forEach(e=>{if(e.sch)for(const k in e.sch)if(e.sch[k]==id)delete e.sch[k]});
+ if(U.sh==id)U.sh='';save();render()}
+function setSch(d,v){const e=S.emps.find(x=>x.id==U.se);if(!e)return;e.sch=e.sch||{};if(v)e.sch[d]=+v;else delete e.sch[d];save();toast('ذخیره شد')}
 
 const tm=s=>{const[a,b]=s.split(':').map(Number);return a*60+b};
 function calc(e,y,m){
  const s=S.set,std=s.std*60,base=e.base||s.base||e.salary;
  const ot=base/s.mh*s.otm,lt=e.salary/s.mh*s.ltm,dr=e.salary/s.dd;
- const r={w:0,wm:0,over:0,short:0,l:0,sk:0,un:0};
+ const r={w:0,wm:0,over:0,short:0,l:0,sk:0,un:0,sh:{}};
  S.recs.filter(R=>R.e==e.id&&R.y==y&&R.m==m).forEach(R=>{
-  if(R.t=='w'){r.w++;const mins=(tm(R.o)-tm(R.i)+1440)%1440;r.wm+=mins;const df=mins-std;
+  if(R.t=='w'){r.w++;const mins=(tm(R.o)-tm(R.i)+1440)%1440;r.wm+=mins;if(R.sn)r.sh[R.sn]=(r.sh[R.sn]||0)+1;const df=mins-(S.set.bs=='shift'&&R.sd?R.sd:std);
    if(df>s.tol)r.over+=df;else if(df<-s.tol)r.short+=-df}
   else if(R.t=='l')r.l++;else if(R.t=='s')r.sk++;else r.un++});
  const before=S.recs.filter(R=>R.e==e.id&&R.y==y&&R.m<m&&R.t=='l').length;
@@ -93,7 +142,7 @@ const opts=(a,sel)=>a.map(([v,t])=>`<option value="${v}"${v==sel?' selected':''}
 const empOpts=()=>opts(S.emps.map(e=>[e.id,esc(e.name)]),U.emp);
 const monthBar=()=>`<div class="g2"><div><label>ماه</label><select onchange="U.m=+this.value;render()">${opts(MN.map((n,i)=>[i+1,n]),U.m)}</select></div><div><label>سال</label><select onchange="U.y=+this.value;render()">${opts([T[0]-2,T[0]-1,T[0],T[0]+1].map(y=>[y,fa(y).replace(/٬/g,'')]),U.y)}</select></div></div>`;
 const dayOpts=()=>{const n=mlen(U.y,U.m);if(U.d>n)U.d=n;return opts(Array.from({length:n},(_,i)=>[i+1,fa(i+1)]),U.d)};
-const dateBar=()=>`<div style="display:grid;grid-template-columns:1fr 1.3fr 1.1fr;gap:8px"><div><label>روز</label><select onchange="U.d=+this.value">${dayOpts()}</select></div><div><label>ماه</label><select onchange="U.m=+this.value;render()">${opts(MN.map((n,i)=>[i+1,n]),U.m)}</select></div><div><label>سال</label><select onchange="U.y=+this.value;render()">${opts([T[0]-2,T[0]-1,T[0],T[0]+1].map(y=>[y,fa(y).replace(/٬/g,'')]),U.y)}</select></div></div>`;
+const dateBar=()=>`<div style="display:grid;grid-template-columns:1fr 1.3fr 1.1fr;gap:8px"><div><label>روز</label><select onchange="U.d=+this.value;if(U.tab=='rec')pick()">${dayOpts()}</select></div><div><label>ماه</label><select onchange="U.m=+this.value;pick()">${opts(MN.map((n,i)=>[i+1,n]),U.m)}</select></div><div><label>سال</label><select onchange="U.y=+this.value;pick()">${opts([T[0]-2,T[0]-1,T[0],T[0]+1].map(y=>[y,fa(y).replace(/٬/g,'')]),U.y)}</select></div></div>`;
 const eName=id=>{const e=S.emps.find(x=>x.id==id);return e?esc(e.name):'(حذف‌شده)'};
 const noEmp=()=>`<div class="card mut">ابتدا از بخش «پرسنل» یک نفر اضافه کنید.</div>`;
 
@@ -101,14 +150,15 @@ function view(){
  if(U.tab=='rec'){
   if(!S.emps.length)return noEmp();
   if(!U.emp||!S.emps.some(e=>e.id==U.emp))U.emp=S.emps[0].id;
+  if(!U.init){U.init=1;applySch()}
   const list=S.recs.filter(R=>R.y==U.y&&R.m==U.m&&(R.e==U.emp)).sort((a,b)=>b.d-a.d);
   return `<div class="card"><h3>ثبت ورود و خروج</h3>
-  <label>نفر</label><select onchange="U.emp=this.value;render()">${empOpts()}</select>
+  <label>نفر</label><select onchange="U.emp=this.value;pick()">${empOpts()}</select>
   ${dateBar()}
   <label>وضعیت</label><select onchange="U.t=this.value;render()">${opts(Object.entries(TY),U.t)}</select>
-  ${U.t=='w'?`<div class="g2"><div><label>ساعت ورود</label><input type="time" value="${U.i}" onchange="U.i=this.value"></div><div><label>ساعت خروج</label><input type="time" value="${U.o}" onchange="U.o=this.value"></div></div>`:''}
+  ${U.t=='w'?`${shiftBox()}<div class="g2"><div><label>ساعت ورود</label><input type="time" value="${U.i}" onchange="U.i=this.value;U.sh='';render()"></div><div><label>ساعت خروج</label><input type="time" value="${U.o}" onchange="U.o=this.value;U.sh='';render()"></div></div>${prev()}`:''}
   <button class="btn" onclick="addRec()">ثبت</button></div>
-  <div class="card"><h3>سوابق این ماه</h3>${list.map(R=>`<div class="row"><div><b>${fa(R.d)} ${MN[R.m-1]}</b><div class="mut">${R.t=='w'?R.i.replace(/\d/g,d=>FD[d])+' تا '+R.o.replace(/\d/g,d=>FD[d])+' ('+hm((tm(R.o)-tm(R.i)+1440)%1440)+')':TY[R.t]}</div></div><button class="btn s sm" onclick="del('recs',${R.id})">حذف</button></div>`).join('')||'<div class="mut">موردی نیست</div>'}</div>`}
+  <div class="card"><h3>سوابق این ماه</h3>${list.map(R=>`<div class="row"><div><b>${fa(R.d)} ${MN[R.m-1]}</b><div class="mut">${R.t=='w'?R.i.replace(/\d/g,d=>FD[d])+' تا '+R.o.replace(/\d/g,d=>FD[d])+' ('+hm((tm(R.o)-tm(R.i)+1440)%1440)+')'+(R.sn?' — '+esc(R.sn):''):TY[R.t]}</div></div><button class="btn s sm" onclick="del('recs',${R.id})">حذف</button></div>`).join('')||'<div class="mut">موردی نیست</div>'}</div>`}
  if(U.tab=='rep'){
   if(!S.emps.length)return noEmp();
   let tot=0;
@@ -117,6 +167,7 @@ function view(){
    return `<div class="card"><h3>${esc(e.name)}</h3>
    ${L('حقوق پایه',money(e.salary))}
    ${L('روز کارکرد / جمع ساعت',fa(r.w)+' روز / '+hm(r.wm))}
+   ${Object.keys(r.sh).length?L('تفکیک شیفت',Object.entries(r.sh).map(([k,v])=>esc(k)+': '+fa(v)).join('، '),'mut'):''}
    ${L('اضافه‌کاری ('+hm(r.over)+')','+ '+money(r.otPay),'ok')}
    ${L('کسر ساعت کم‌کاری ('+hm(r.short)+')','− '+money(r.shPay),'bad')}
    ${L('مرخصی (استحقاقی / استعلاجی)',fa(r.l)+' / '+fa(r.sk)+' روز')}
@@ -144,9 +195,10 @@ function view(){
   <button class="btn" onclick="saveEmp()">ذخیره</button>${e.id?'<button class="btn s" onclick="U.eid=\'\';render()">انصراف</button>':''}</div>
   <div class="card"><h3>لیست پرسنل</h3>${S.emps.map(e=>`<div class="row"><div><b>${esc(e.name)}</b><div class="mut">${money(e.salary)}${e.base?' — مبنا: '+money(e.base):''}</div></div><span><button class="btn s sm" onclick="U.eid=${e.id};render()">ویرایش</button> <button class="btn s sm" onclick="delEmp(${e.id})">حذف</button></span></div>`).join('')||'<div class="mut">خالی است</div>'}</div>`}
  const s=S.set,F=(id,l,v)=>`<div><label>${l}</label><input id="${id}" inputmode="decimal" value="${fa(v).replace(/٬/g,'')}"></div>`;
- return `<div class="card"><h3>تنظیمات محاسبه</h3>
+ return shiftCards()+`<div class="card"><h3>تنظیمات محاسبه</h3>
   <label>مبنای عمومی محاسبه اضافه‌کاری (تومان؛ خالی = همان حقوق)</label><input id="s_base" inputmode="numeric" oninput="cm(this)" value="${cf(s.base)}">
   <div class="g2">${F('s_std','ساعت کار روزانه',s.std)}${F('s_mh','ساعت کار ماهانه',s.mh)}${F('s_otm','ضریب اضافه‌کاری',s.otm)}${F('s_ltm','ضریب کسر کم‌کاری',s.ltm)}${F('s_tol','تلورانس (دقیقه)',s.tol)}${F('s_dd','تقسیم حقوق روزانه بر',s.dd)}${F('s_ly','مرخصی سالانه (روز)',s.ly)}</div>
+  <label>مبنای مقایسهٔ ساعت کارکرد</label><select id="s_bs"><option value="std"${s.bs!='shift'?' selected':''}>ساعت کار روزانه عمومی (جابه‌جایی شیفت با ساعت واقعی حساب می‌شود)</option><option value="shift"${s.bs=='shift'?' selected':''}>طول همان شیفت</option></select>
   <p class="mut">اضافه‌کاری ساعتی = مبنا ÷ ساعت ماهانه × ضریب. کسر ساعتی = حقوق ÷ ساعت ماهانه × ضریب کسر. تفاوت کمتر از تلورانس نادیده گرفته می‌شود. مرخصی بیش از مانده سال، مثل مرخصی بدون حقوق کسر می‌شود.</p>
   <button class="btn" onclick="saveSet()">ذخیره تنظیمات</button></div>
   <div class="card"><h3>اکسل</h3><div class="g2"><button class="btn s" onclick="exportXl()">⬇️ خروجی اکسل</button><button class="btn s" onclick="$('#xf').click()">⬆️ وارد کردن اکسل</button></div><input id="xf" type="file" accept=".xlsx,.xls" hidden onchange="importXl(this)"><p class="mut">فایل خروجی شامل شیت‌های گزارش (ماه انتخاب‌شده)، پرسنل، حضور و مساعده است. می‌توانید آن را در اکسل ویرایش کنید و دوباره وارد کنید. موارد هم‌نام و هم‌تاریخ جایگزین و بقیه اضافه می‌شوند.</p></div>
@@ -160,7 +212,8 @@ function render(){
 function addRec(){
  if(U.t=='w'){if(!U.i||!U.o)return toast('ساعت ورود و خروج را وارد کنید');if(U.i==U.o)return toast('ورود و خروج یکسان است')}
  S.recs=S.recs.filter(R=>!(R.e==U.emp&&R.y==U.y&&R.m==U.m&&R.d==U.d));
- S.recs.push({id:Date.now(),e:+U.emp,y:U.y,m:U.m,d:U.d,t:U.t,i:U.i,o:U.o});save();render();toast('ثبت شد')}
+ const sx=U.t=='w'?S.shifts.find(z=>z.id==U.sh):null;
+ S.recs.push({id:Date.now(),e:+U.emp,y:U.y,m:U.m,d:U.d,t:U.t,i:U.i,o:U.o,...(sx?{sn:sx.name,sd:(tm(sx.o)-tm(sx.i)+1440)%1440}:{})});save();render();toast('ثبت شد')}
 function addAdv(){const a=num($('#aa').value);if(a<=0)return toast('مبلغ را وارد کنید');
  S.adv.push({id:Date.now(),e:+U.emp,y:U.y,m:U.m,d:U.d,a});save();render();toast('مساعده ثبت شد')}
 function del(k,id){S[k]=S[k].filter(x=>x.id!=id);save();render()}
@@ -171,11 +224,11 @@ function saveEmp(){const n=$('#en').value.trim(),s=num($('#es').value);if(!n||s<
 function delEmp(id){if(!confirm('این فرد و تمام سوابقش حذف شود؟'))return;
  S.emps=S.emps.filter(e=>e.id!=id);S.recs=S.recs.filter(r=>r.e!=id);S.adv=S.adv.filter(a=>a.e!=id);save();render()}
 function saveSet(){const g=id=>num($('#'+id).value),s=S.set;
- s.base=g('s_base');s.std=g('s_std')||8;s.mh=g('s_mh')||220;s.otm=g('s_otm')||1;s.ltm=g('s_ltm');s.tol=g('s_tol');s.dd=g('s_dd')||30;s.ly=g('s_ly');
+ s.base=g('s_base');s.std=g('s_std')||8;s.mh=g('s_mh')||220;s.otm=g('s_otm')||1;s.ltm=g('s_ltm');s.tol=g('s_tol');s.dd=g('s_dd')||30;s.ly=g('s_ly');s.bs=$('#s_bs').value;
  save();toast('تنظیمات ذخیره شد')}
 const TL={w:'کارکرد',l:'مرخصی استحقاقی',s:'مرخصی استعلاجی',u:'غیبت'};
 const TR=Object.fromEntries(Object.entries(TL).map(([k,v])=>[v,k]));
-const H={e:['نام','حقوق ماهانه','مبنای اضافه‌کاری'],a:['نام','سال','ماه','روز','وضعیت','ورود','خروج'],v:['نام','سال','ماه','روز','مبلغ']};
+const H={e:['نام','حقوق ماهانه','مبنای اضافه‌کاری'],a:['نام','سال','ماه','روز','وضعیت','ورود','خروج','شیفت'],v:['نام','سال','ماه','روز','مبلغ']};
 async function exportXl(){
  if(typeof XLSX=='undefined')return toast('کتابخانه اکسل بارگذاری نشد');
  const dl=window.claude&&claude.use?await claude.use('downloads'):null;
@@ -185,7 +238,7 @@ async function exportXl(){
  const rep=S.emps.map(e=>{const r=calc(e,U.y,U.m);return{'نام':e.name,'سال':U.y,'ماه':MN[U.m-1],'حقوق ماهانه':e.salary,'روز کارکرد':r.w,'جمع ساعت کار':+(r.wm/60).toFixed(2),'ساعت اضافه‌کاری':+(r.over/60).toFixed(2),'مبلغ اضافه‌کاری':Math.round(r.otPay),'ساعت کم‌کاری':+(r.short/60).toFixed(2),'کسر کم‌کاری':Math.round(r.shPay),'مرخصی استحقاقی (روز)':r.l,'مرخصی استعلاجی (روز)':r.sk,'غیبت و مازاد مرخصی (روز)':r.un+r.ex,'کسر غیبت':Math.round(r.unPay),'مساعده':Math.round(r.adv),'خالص پرداختی':Math.round(r.net)}});
  add('گزارش',rep,['نام','سال','ماه','حقوق ماهانه','روز کارکرد','جمع ساعت کار','ساعت اضافه‌کاری','مبلغ اضافه‌کاری','ساعت کم‌کاری','کسر کم‌کاری','مرخصی استحقاقی (روز)','مرخصی استعلاجی (روز)','غیبت و مازاد مرخصی (روز)','کسر غیبت','مساعده','خالص پرداختی']);
  add('پرسنل',S.emps.map(e=>({'نام':e.name,'حقوق ماهانه':e.salary,'مبنای اضافه‌کاری':e.base||''})),H.e);
- add('حضور',S.recs.slice().sort((a,b)=>a.y-b.y||a.m-b.m||a.d-b.d).map(R=>({'نام':eName(R.e),'سال':R.y,'ماه':R.m,'روز':R.d,'وضعیت':TL[R.t],'ورود':R.t=='w'?R.i:'','خروج':R.t=='w'?R.o:''})),H.a);
+ add('حضور',S.recs.slice().sort((a,b)=>a.y-b.y||a.m-b.m||a.d-b.d).map(R=>({'نام':eName(R.e),'سال':R.y,'ماه':R.m,'روز':R.d,'وضعیت':TL[R.t],'ورود':R.t=='w'?R.i:'','خروج':R.t=='w'?R.o:'','شیفت':R.sn||''})),H.a);
  add('مساعده',S.adv.map(A=>({'نام':eName(A.e),'سال':A.y,'ماه':A.m,'روز':A.d,'مبلغ':A.a})),H.v);
  try{const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});
   await dl.save({filename:'worktime-'+U.y+'-'+U.m+'.xlsx',data:new Blob([out])});toast('فایل اکسل آماده شد')}
@@ -206,7 +259,8 @@ function importXl(inp){
   rows('حضور').forEach(r=>{const e=eid(r['نام']),y=num(r['سال']),m=num(r['ماه']),d=num(r['روز']),t=TR[String(r['وضعیت']).trim()]||'';
    const i=pt(r['ورود']),o=pt(r['خروج']);
    if(!e||!t||m<1||m>12||d<1||d>31||y<1300||(t=='w'&&(!i||!o||i==o))){skip++;return}
-   S.recs=S.recs.filter(R=>!(R.e==e&&R.y==y&&R.m==m&&R.d==d));S.recs.push({id:id++,e,y,m,d,t,i,o});nr++});
+   S.recs=S.recs.filter(R=>!(R.e==e&&R.y==y&&R.m==m&&R.d==d));const sn=t=='w'?String(r['شیفت']||'').trim():'',sx=sn?S.shifts.find(z=>z.name==sn):null;
+   S.recs.push({id:id++,e,y,m,d,t,i,o,...(sn?{sn,...(sx?{sd:(tm(sx.o)-tm(sx.i)+1440)%1440}:{})}:{})});nr++});
   rows('مساعده').forEach(r=>{const e=eid(r['نام']),y=num(r['سال']),m=num(r['ماه']),d=num(r['روز']),a=num(r['مبلغ']);
    if(!e||a<=0||m<1||m>12||d<1||d>31||y<1300){skip++;return}
    if(S.adv.some(A=>A.e==e&&A.y==y&&A.m==m&&A.d==d&&A.a==a))return;
@@ -214,7 +268,7 @@ function importXl(inp){
   save();render();toast('وارد شد: '+fa(ne)+' نفر، '+fa(nr)+' کارکرد، '+fa(na)+' مساعده'+(skip?' — '+fa(skip)+' ردیف نامعتبر':''))
  }catch(e){toast('فایل اکسل نامعتبر است')}};
  rd.readAsArrayBuffer(f);inp.value=''}
-function restore(){try{const d=JSON.parse($('#bk').value);if(!d.emps)throw 0;S=d;S.set={...DEF,...(S.set||{})};S.recs=S.recs||[];S.adv=S.adv||[];save();render();toast('بازیابی شد')}catch(e){toast('کد نامعتبر است')}}
+function restore(){try{const d=JSON.parse($('#bk').value);if(!d.emps)throw 0;S=d;S.set={...DEF,...(S.set||{})};S.recs=S.recs||[];S.adv=S.adv||[];S.shifts=S.shifts||DS();save();render();toast('بازیابی شد')}catch(e){toast('کد نامعتبر است')}}
 render();
 </script>
 </body>
