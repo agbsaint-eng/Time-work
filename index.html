@@ -29,6 +29,9 @@ input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);
 input,select,textarea{font-size:16px;min-width:0;max-width:100%}
 select{min-height:46px}
 textarea{resize:vertical}
+input[type=time],input[type=date]{-webkit-appearance:none;appearance:none;display:block;height:46px;min-height:46px;line-height:normal;text-align:center;overflow:hidden;padding-inline:6px}
+input[type=time]::-webkit-date-and-time-value,input[type=date]::-webkit-date-and-time-value{text-align:center;margin:0;min-width:0}
+input[type=time]::-webkit-datetime-edit,input[type=date]::-webkit-datetime-edit{padding:0}
 input:focus,select:focus{outline:2px solid var(--brand);outline-offset:0}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .g3{display:grid;grid-template-columns:1fr 1.3fr 1.1fr;gap:8px}
@@ -121,15 +124,6 @@ const fm=t=>{if(!t)return '';const[h,m]=String(t).split(':').map(Number);const m
  if(S.set.tf=='12')return fd((h%12||12)+':'+mm)+' '+(h<12?'صبح':'عصر');
  return fd((h<10?'0':'')+h+':'+mm)};
 const hmt=m=>{m=Math.round(m);const h=Math.floor(m/60),n=m%60;return (h?fa(h)+' ساعت':'')+(h&&n?' و ':'')+(n||!h?fa(n)+' دقیقه':'')};
-const TPCB={t_i:v=>{U.i=v;tChg()},t_o:v=>{U.o=v;tChg()}};
-const tp=(id,v)=>{const[h,m]=(v||'08:00').split(':').map(Number),t12=S.set.tf=='12';
- const ho=t12?Array.from({length:12},(_,i)=>i+1):Array.from({length:24},(_,i)=>i),hv=t12?(h%12||12):h;
- const o=(a,sel,l)=>a.map(x=>`<option value="${x}"${x==sel?' selected':''}>${l(x)}</option>`).join('');
- return `<div class="tp" id="${id}" data-v="${v||'08:00'}" style="display:flex;gap:6px;direction:ltr"><select style="flex:1" onchange="tpc(this)">${o(ho,hv,x=>fd(t12?x:(x<10?'0':'')+x))}</select><select style="flex:1" onchange="tpc(this)">${o(Array.from({length:60},(_,i)=>i),m,x=>fd((x<10?'0':'')+x))}</select>${t12?`<select style="flex:1.2;direction:rtl" onchange="tpc(this)"><option value="0"${h<12?' selected':''}>صبح</option><option value="1"${h>=12?' selected':''}>عصر</option></select>`:''}</div>`};
-function tpc(el){const p=el.parentNode,q=p.querySelectorAll('select');let h=+q[0].value;const m=+q[1].value;
- if(q[2])h=h%12+(q[2].value=='1'?12:0);
- const v=(h<10?'0':'')+h+':'+(m<10?'0':'')+m;p.dataset.v=v;if(TPCB[p.id])TPCB[p.id](v)}
-const tpv=id=>{const e=document.getElementById(id);return e?e.dataset.v:''};
 function wd(y,m,d){let b=0;for(let k=17;k<=24;k++){const t=Date.UTC(y+621,2,k),j=g2j(new Date(t));if(j[0]==y&&j[1]==1&&j[2]==1){b=t;break}}
  let n=d-1;for(let i=1;i<m;i++)n+=mlen(y,i);return (new Date(b+n*864e5).getUTCDay()+1)%7}
 const shName=id=>{const x=S.shifts.find(z=>z.id==id);return x?x.name:''};
@@ -166,14 +160,14 @@ function shiftCards(){
  ${S.shifts.map(x=>`<div class="row"><div><b>${esc(x.name)}</b><div class="mut">${fm(x.i)} تا ${fm(x.o)} (${hm((tm(x.o)-tm(x.i)+1440)%1440)})</div></div><span><button class="btn s sm" onclick="U.shid=${x.id};render()">ویرایش</button> <button class="btn s sm" onclick="delShift(${x.id})">حذف</button></span></div>`).join('')||'<div class="mut">شیفتی تعریف نشده</div>'}
  <h3 style="margin-top:14px">${sf.id?'ویرایش':'افزودن'} شیفت</h3>
  <label>نام شیفت</label><input id="sn_n" value="${esc(sf.name||'')}" placeholder="مثلاً شیفت عصر">
- <div class="g2"><div><label>شروع</label>${tp('sn_i',sf.i||'08:00')}</div><div><label>پایان</label>${tp('sn_o',sf.o||'16:00')}</div></div>
+ <div class="g2"><div><label>شروع</label><input id="sn_i" type="time" value="${sf.i||'08:00'}"></div><div><label>پایان</label><input id="sn_o" type="time" value="${sf.o||'16:00'}"></div></div>
  <button class="btn" onclick="saveShift()">ذخیره شیفت</button>${sf.id?'<button class="btn s" onclick="U.shid=\'\';render()">انصراف</button>':''}</div>
  <div class="card"><h3>برنامهٔ هفتگی پرسنل</h3>
  ${S.emps.length&&S.shifts.length?`<label>نفر</label><select onchange="U.se=this.value;render()">${opts(S.emps.map(x=>[x.id,esc(x.name)]),U.se)}</select>
  ${WD.map((n,i)=>`<div class="row"><span>${n}</span><select style="width:64%" onchange="setSch(${i},this.value)">${opts(shOpts(),sch[i]||'')}</select></div>`).join('')}
  <p class="mut">با انتخاب این فرد و تاریخ در بخش «ثبت»، شیفت همان روز هفته خودکار انتخاب می‌شود. در هر روز می‌توانید شیفت را دستی عوض کنید.</p>`:'<div class="mut">ابتدا پرسنل و شیفت تعریف کنید.</div>'}</div>
  `}
-function saveShift(){const n=$('#sn_n').value.trim(),i=tpv('sn_i'),o=tpv('sn_o');
+function saveShift(){const n=$('#sn_n').value.trim(),i=$('#sn_i').value,o=$('#sn_o').value;
  if(!n||!i||!o)return toast('نام و ساعت شیفت را وارد کنید');if(i==o)return toast('شروع و پایان یکسان است');
  const x=S.shifts.find(z=>z.id==U.shid);
  if(x){x.name=n;x.i=i;x.o=o}else S.shifts.push({id:Date.now(),name:n,i,o});
@@ -225,7 +219,7 @@ function view(){
   <label>نفر</label><select onchange="U.emp=this.value;pick()">${empOpts()}</select>
   ${dateBar()}
   <label>وضعیت</label><select onchange="U.t=this.value;render()">${opts(Object.entries(TY),U.t)}</select>
-  ${U.t=='w'?`${shiftBox()}<div class="g2"><div><label>ساعت ورود</label>${tp('t_i',U.i)}</div><div><label>ساعت خروج</label>${tp('t_o',U.o)}</div></div><label>مدت استراحت در این روز (مجاز: ${hmt(S.set.brk)})</label><div class="g2"><div><input id="bh" inputmode="numeric" placeholder="ساعت" value="${U.br>=60?fa(Math.floor(U.br/60)).replace(/٬/g,''):''}" oninput="brIn()"></div><div><input id="bm" inputmode="numeric" placeholder="دقیقه" value="${U.br%60?fa(U.br%60).replace(/٬/g,''):''}" oninput="brIn()"></div></div><div id="pv">${prev()+brPrev()}</div>`:''}
+  ${U.t=='w'?`${shiftBox()}<div class="g2"><div><label>ساعت ورود</label><input type="time" value="${U.i}" onchange="U.i=this.value;tChg()"></div><div><label>ساعت خروج</label><input type="time" value="${U.o}" onchange="U.o=this.value;tChg()"></div></div><label>مدت استراحت در این روز (مجاز: ${hmt(S.set.brk)})</label><div class="g2"><div><input id="bh" inputmode="numeric" placeholder="ساعت" value="${U.br>=60?fa(Math.floor(U.br/60)).replace(/٬/g,''):''}" oninput="brIn()"></div><div><input id="bm" inputmode="numeric" placeholder="دقیقه" value="${U.br%60?fa(U.br%60).replace(/٬/g,''):''}" oninput="brIn()"></div></div><div id="pv">${prev()+brPrev()}</div>`:''}
   <button class="btn" onclick="addRec()">ثبت</button></div>
   <div class="card"><h3>سوابق این ماه</h3>${list.map(R=>`<div class="row"><div><b>${fa(R.d)} ${MN[R.m-1]}</b><div class="mut">${R.t=='w'?fm(R.i)+' تا '+fm(R.o)+' ('+hm((tm(R.o)-tm(R.i)+1440)%1440)+')'+(R.sn?' — '+esc(R.sn):'')+(R.br?' — استراحت '+hmt(R.br):''):TY[R.t]}</div></div><button class="btn s sm" onclick="del('recs',${R.id})">حذف</button></div>`).join('')||'<div class="mut">موردی نیست</div>'}</div>`}
  if(U.tab=='rep'){
@@ -291,7 +285,7 @@ function view(){
   <div class="g2">${F('s_std','ساعت کار روزانه',s.std)}${F('s_mh','ساعت کار ماهانه',s.mh)}${F('s_otm','ضریب اضافه‌کاری',s.otm)}${F('s_ltm','ضریب کسر کم‌کاری',s.ltm)}${F('s_tol','تلورانس (دقیقه)',s.tol)}${F('s_brkh','استراحت مجاز روزانه (ساعت)',Math.floor(s.brk/60))}${F('s_brkm','استراحت مجاز روزانه (دقیقه)',s.brk%60)}${F('s_dd','تقسیم حقوق روزانه بر',s.dd)}${F('s_ly','مرخصی سالانه (روز)',s.ly)}${F('s_lp','پرداخت هر روز مرخصی استفاده‌نشده (درصد حقوق روزانه)',s.lp)}</div>
   <label>ماه پرداخت مرخصی استفاده‌نشده (پایان سال)</label><select id="s_lm"><option value="0"${!s.lm?' selected':''}>پرداخت نشود</option>${MN.map((n,i)=>`<option value="${i+1}"${s.lm==i+1?' selected':''}>${n}</option>`).join('')}</select>
   <label>تعداد روزهای ماه برای کسر روزانه</label><select id="s_da"><option value="1"${s.da?' selected':''}>خودکار از تقویم (۲۹ تا ۳۱ روز، طبق ماه شمسی)</option><option value="0"${s.da?'':' selected'}>عدد ثابت (فیلد «تقسیم حقوق روزانه بر»)</option></select>
-  <label>نمایش ساعت</label><select id="s_tf"><option value="24"${s.tf!='12'?' selected':''}>۲۴ ساعته (مثلاً ۱۶:۰۰)</option><option value="12"${s.tf=='12'?' selected':''}>صبح / عصر (مثلاً ۴:۰۰ عصر)</option></select>
+  <label>نمایش ساعت در فهرست‌ها و سوابق (انتخاب‌گر ساعت از تنظیم خود گوشی پیروی می‌کند)</label><select id="s_tf"><option value="24"${s.tf!='12'?' selected':''}>۲۴ ساعته (مثلاً ۱۶:۰۰)</option><option value="12"${s.tf=='12'?' selected':''}>صبح / عصر (مثلاً ۴:۰۰ عصر)</option></select>
   <label>مبنای مقایسهٔ ساعت کارکرد</label><select id="s_bs"><option value="std"${s.bs!='shift'?' selected':''}>ساعت کار روزانه عمومی (جابه‌جایی شیفت با ساعت واقعی حساب می‌شود)</option><option value="shift"${s.bs=='shift'?' selected':''}>طول همان شیفت</option></select>
   <p class="mut">اضافه‌کاری ساعتی = مبنا ÷ ساعت ماهانه × ضریب. کسر ساعتی = حقوق ÷ ساعت ماهانه × ضریب کسر. تفاوت کمتر از تلورانس نادیده گرفته می‌شود. حقوق بر اساس روزهای ثبت‌شده محاسبه می‌شود: روزهای کارکرد، مرخصی استحقاقی و استعلاجی حقوق دارند و روزهای ثبت‌نشده یا غیبت کسر می‌شوند. مانده مرخصی سال در «ماه پرداخت» به‌صورت نقدی با درصدی که تعیین کرده‌اید پرداخت می‌شود. مرخصی بیش از مانده سال، مثل مرخصی بدون حقوق کسر می‌شود. استراحت بیش از مقدار مجاز روزانه، ساعتی مثل کم‌کاری (حقوق ÷ ساعت ماهانه × ضریب کسر) کسر می‌شود و جدا از ساعت ورود و خروج حساب می‌شود.</p>
   <button class="btn" onclick="saveSet()">ذخیره تنظیمات</button></div>
