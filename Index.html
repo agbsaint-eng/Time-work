@@ -78,7 +78,7 @@ const cm=el=>{const v=en(el.value).replace(/[^\d]/g,'');el.value=v?cf(+v):''};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const hm=m=>{m=Math.round(m);return fa(Math.floor(m/60))+':'+(m%60<10?'۰':'')+fa(m%60)};
 const MN=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
-const DEF={std:8,tol:10,mh:220,otm:1.4,ltm:1,dd:30,ly:26,base:0,bs:'std'};
+const DEF={brk:30,std:8,tol:10,mh:220,otm:1.4,ltm:1,dd:30,ly:26,base:0,bs:'std'};
 let S=null;try{S=JSON.parse(localStorage.getItem('wh1'))}catch(e){}
 const DS=()=>[{id:1,name:'شیفت روز',i:'08:00',o:'16:00'},{id:2,name:'شیفت عصر',i:'16:00',o:'00:00'}];
 S=S||{};S.shifts=S.shifts||DS();S.emps=S.emps||[];S.recs=S.recs||[];S.adv=S.adv||[];S.pen=S.pen||[];S.slips=S.slips||{};S.set={...DEF,...(S.set||{})};
@@ -91,7 +91,7 @@ function mlen(y,m){if(m<=6)return 31;if(m<=11)return 30;
  for(let d=19;d<=22;d++){const dt=Date.UTC(y+622,2,d),j=g2j(new Date(dt));if(j[0]==y+1&&j[1]==1&&j[2]==1)return g2j(new Date(dt-864e5))[2]}return 29}
 const now=new Date(),T=g2j(new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())));
 $('#dt').textContent=fa(T[2])+' '+MN[T[1]-1]+' '+fa(T[0]);
-const U={tab:'rec',y:T[0],m:T[1],emp:'',d:T[2],i:'08:00',o:'16:00',t:'w',eid:'',sh:'',se:'',shid:'',init:0,at:'adv',sp:''};
+const U={tab:'rec',y:T[0],m:T[1],emp:'',d:T[2],i:'08:00',o:'16:00',t:'w',eid:'',sh:'',se:'',shid:'',init:0,at:'adv',sp:'',br:0};
 const WD=['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'];
 const fm=t=>String(t).replace(/\d/g,d=>FD[d]);
 function wd(y,m,d){let b=0;for(let k=17;k<=24;k++){const t=Date.UTC(y+621,2,k),j=g2j(new Date(t));if(j[0]==y&&j[1]==1&&j[2]==1){b=t;break}}
@@ -112,6 +112,10 @@ function prev(){
  else if(df<-c.tol){t='کم‌کاری '+hm(-df)+' ← − '+money(-df/60*e.salary/c.mh*c.ltm);cl='bad'}
  else t='مطابق ساعت استاندارد؛ بدون اضافه یا کسر';
  return `<div class="mut" style="margin-top:8px">کارکرد این روز: <b>${hm(mins)}</b> — <span class="${cl}">${t}</span></div>`}
+function brPrev(){const b=U.br||0,a=S.set.brk,e=S.emps.find(x=>x.id==U.emp);if(!b)return '';
+ const x=b-a;if(x<=0)return `<div class="mut" style="margin-top:8px">استراحت: <b>${hm(b)}</b> — <span class="ok">در حد مجاز</span></div>`;
+ const p=e?x/60*e.salary/S.set.mh*S.set.ltm:0;
+ return `<div class="mut" style="margin-top:8px">استراحت: <b>${hm(b)}</b> — <span class="bad">${hm(x)} بیش از مجاز ← − ${money(p)}</span></div>`}
 function shiftBox(){
  const e=S.emps.find(x=>x.id==U.emp),w=wd(U.y,U.m,U.d),sid=e&&e.sch?e.sch[w]:'',plan=Object.keys((e&&e.sch)||{}).length;
  const hint=plan?(sid&&shName(sid)?WD[w]+' — برنامه: '+esc(shName(sid)):WD[w]+' — در برنامهٔ هفتگی تعطیل است'):WD[w];
@@ -145,18 +149,18 @@ const tm=s=>{const[a,b]=s.split(':').map(Number);return a*60+b};
 function calc(e,y,m){
  const s=S.set,std=s.std*60,base=e.base||s.base||e.salary;
  const ot=base/s.mh*s.otm,lt=e.salary/s.mh*s.ltm,dr=e.salary/s.dd;
- const r={w:0,wm:0,over:0,short:0,l:0,sk:0,un:0,sh:{}};
+ const r={w:0,wm:0,over:0,short:0,l:0,sk:0,un:0,sh:{},bt:0,brx:0};
  S.recs.filter(R=>R.e==e.id&&R.y==y&&R.m==m).forEach(R=>{
-  if(R.t=='w'){r.w++;const mins=(tm(R.o)-tm(R.i)+1440)%1440;r.wm+=mins;if(R.sn)r.sh[R.sn]=(r.sh[R.sn]||0)+1;const df=mins-(S.set.bs=='shift'&&R.sd?R.sd:std);
+  if(R.t=='w'){r.w++;{const bx=R.br||0;r.bt+=bx;r.brx+=Math.max(0,bx-s.brk)}const mins=(tm(R.o)-tm(R.i)+1440)%1440;r.wm+=mins;if(R.sn)r.sh[R.sn]=(r.sh[R.sn]||0)+1;const df=mins-(S.set.bs=='shift'&&R.sd?R.sd:std);
    if(df>s.tol)r.over+=df;else if(df<-s.tol)r.short+=-df}
   else if(R.t=='l')r.l++;else if(R.t=='s')r.sk++;else r.un++});
  const before=S.recs.filter(R=>R.e==e.id&&R.y==y&&R.m<m&&R.t=='l').length;
  const bal=Math.max(0,s.ly-before),paidL=Math.min(r.l,bal),ex=r.l-paidL;
  r.bal=bal-paidL;r.ex=ex;
- r.otPay=r.over/60*ot;r.shPay=r.short/60*lt;r.unPay=(r.un+ex)*dr;
+ r.otPay=r.over/60*ot;r.shPay=r.short/60*lt;r.unPay=(r.un+ex)*dr;r.brPay=r.brx/60*lt;
  r.adv=S.adv.filter(A=>A.e==e.id&&A.y==y&&A.m==m).reduce((a,A)=>a+A.a,0);
  r.pen=S.pen.filter(A=>A.e==e.id&&A.y==y&&A.m==m).reduce((a,A)=>a+A.a,0);
- r.net=e.salary+r.otPay-r.shPay-r.unPay-r.adv-r.pen;return r}
+ r.net=e.salary+r.otPay-r.shPay-r.unPay-r.adv-r.pen-r.brPay;return r}
 
 const TABS=[['rec','🕒','ثبت'],['rep','📊','گزارش'],['adv','💵','مساعده و جریمه'],['slip','🧾','فیش حقوقی'],['emp','👥','پرسنل'],['set','⚙️','مدیریت']];
 const TY={w:'کارکرد',l:'مرخصی استحقاقی',s:'مرخصی استعلاجی (با حقوق)',u:'غیبت / مرخصی بدون حقوق'};
@@ -178,9 +182,9 @@ function view(){
   <label>نفر</label><select onchange="U.emp=this.value;pick()">${empOpts()}</select>
   ${dateBar()}
   <label>وضعیت</label><select onchange="U.t=this.value;render()">${opts(Object.entries(TY),U.t)}</select>
-  ${U.t=='w'?`${shiftBox()}<div class="g2"><div><label>ساعت ورود</label><input type="time" value="${U.i}" onchange="U.i=this.value;U.sh='';render()"></div><div><label>ساعت خروج</label><input type="time" value="${U.o}" onchange="U.o=this.value;U.sh='';render()"></div></div>${prev()}`:''}
+  ${U.t=='w'?`${shiftBox()}<div class="g2"><div><label>ساعت ورود</label><input type="time" value="${U.i}" onchange="U.i=this.value;U.sh='';render()"></div><div><label>ساعت خروج</label><input type="time" value="${U.o}" onchange="U.o=this.value;U.sh='';render()"></div></div><label>مدت استراحت در این روز (دقیقه)</label><input inputmode="numeric" placeholder="مثلاً ۴۵ (مجاز: ${fa(S.set.brk)} دقیقه)" value="${U.br?fa(U.br).replace(/٬/g,''):''}" oninput="U.br=num(this.value);$('#pv').innerHTML=prev()+brPrev()"><div id="pv">${prev()+brPrev()}</div>`:''}
   <button class="btn" onclick="addRec()">ثبت</button></div>
-  <div class="card"><h3>سوابق این ماه</h3>${list.map(R=>`<div class="row"><div><b>${fa(R.d)} ${MN[R.m-1]}</b><div class="mut">${R.t=='w'?R.i.replace(/\d/g,d=>FD[d])+' تا '+R.o.replace(/\d/g,d=>FD[d])+' ('+hm((tm(R.o)-tm(R.i)+1440)%1440)+')'+(R.sn?' — '+esc(R.sn):''):TY[R.t]}</div></div><button class="btn s sm" onclick="del('recs',${R.id})">حذف</button></div>`).join('')||'<div class="mut">موردی نیست</div>'}</div>`}
+  <div class="card"><h3>سوابق این ماه</h3>${list.map(R=>`<div class="row"><div><b>${fa(R.d)} ${MN[R.m-1]}</b><div class="mut">${R.t=='w'?R.i.replace(/\d/g,d=>FD[d])+' تا '+R.o.replace(/\d/g,d=>FD[d])+' ('+hm((tm(R.o)-tm(R.i)+1440)%1440)+')'+(R.sn?' — '+esc(R.sn):'')+(R.br?' — استراحت '+hm(R.br):''):TY[R.t]}</div></div><button class="btn s sm" onclick="del('recs',${R.id})">حذف</button></div>`).join('')||'<div class="mut">موردی نیست</div>'}</div>`}
  if(U.tab=='rep'){
   if(!S.emps.length)return noEmp();
   let tot=0;
@@ -195,6 +199,8 @@ function view(){
    ${L('مرخصی (استحقاقی / استعلاجی)',fa(r.l)+' / '+fa(r.sk)+' روز')}
    ${L('مانده مرخصی سال',fa(r.bal)+' روز','mut')}
    ${L('غیبت و مرخصی بدون حقوق'+(r.ex?' (شامل '+fa(r.ex)+' روز مازاد مرخصی)':''),'− '+money(r.unPay)+' ('+fa(r.un+r.ex)+' روز)','bad')}
+   ${r.bt?L('مجموع استراحت',hm(r.bt),'mut'):''}
+   ${L('کسر استراحت مازاد ('+hm(r.brx)+')','− '+money(r.brPay),'bad')}
    ${L('مساعده','− '+money(r.adv),'bad')}
     ${L('جریمه','− '+money(r.pen),'bad')}
     <div class="net"><span>خالص پرداختی</span><span>${money(r.net)}</span></div>
@@ -237,9 +243,9 @@ function view(){
  const s=S.set,F=(id,l,v)=>`<div><label>${l}</label><input id="${id}" inputmode="decimal" value="${fa(v).replace(/٬/g,'')}"></div>`;
  return shiftCards()+`<div class="card"><h3>تنظیمات محاسبه</h3>
   <label>مبنای عمومی محاسبه اضافه‌کاری (تومان؛ خالی = همان حقوق)</label><input id="s_base" inputmode="numeric" oninput="cm(this)" value="${cf(s.base)}">
-  <div class="g2">${F('s_std','ساعت کار روزانه',s.std)}${F('s_mh','ساعت کار ماهانه',s.mh)}${F('s_otm','ضریب اضافه‌کاری',s.otm)}${F('s_ltm','ضریب کسر کم‌کاری',s.ltm)}${F('s_tol','تلورانس (دقیقه)',s.tol)}${F('s_dd','تقسیم حقوق روزانه بر',s.dd)}${F('s_ly','مرخصی سالانه (روز)',s.ly)}</div>
+  <div class="g2">${F('s_std','ساعت کار روزانه',s.std)}${F('s_mh','ساعت کار ماهانه',s.mh)}${F('s_otm','ضریب اضافه‌کاری',s.otm)}${F('s_ltm','ضریب کسر کم‌کاری',s.ltm)}${F('s_tol','تلورانس (دقیقه)',s.tol)}${F('s_brk','استراحت مجاز روزانه (دقیقه)',s.brk)}${F('s_dd','تقسیم حقوق روزانه بر',s.dd)}${F('s_ly','مرخصی سالانه (روز)',s.ly)}</div>
   <label>مبنای مقایسهٔ ساعت کارکرد</label><select id="s_bs"><option value="std"${s.bs!='shift'?' selected':''}>ساعت کار روزانه عمومی (جابه‌جایی شیفت با ساعت واقعی حساب می‌شود)</option><option value="shift"${s.bs=='shift'?' selected':''}>طول همان شیفت</option></select>
-  <p class="mut">اضافه‌کاری ساعتی = مبنا ÷ ساعت ماهانه × ضریب. کسر ساعتی = حقوق ÷ ساعت ماهانه × ضریب کسر. تفاوت کمتر از تلورانس نادیده گرفته می‌شود. مرخصی بیش از مانده سال، مثل مرخصی بدون حقوق کسر می‌شود.</p>
+  <p class="mut">اضافه‌کاری ساعتی = مبنا ÷ ساعت ماهانه × ضریب. کسر ساعتی = حقوق ÷ ساعت ماهانه × ضریب کسر. تفاوت کمتر از تلورانس نادیده گرفته می‌شود. مرخصی بیش از مانده سال، مثل مرخصی بدون حقوق کسر می‌شود. استراحت بیش از مقدار مجاز روزانه، ساعتی مثل کم‌کاری (حقوق ÷ ساعت ماهانه × ضریب کسر) کسر می‌شود و جدا از ساعت ورود و خروج حساب می‌شود.</p>
   <button class="btn" onclick="saveSet()">ذخیره تنظیمات</button></div>
   <div class="card"><h3>اکسل</h3><div class="g2"><button class="btn s" onclick="exportXl()">⬇️ خروجی اکسل</button><button class="btn s" onclick="$('#xf').click()">⬆️ وارد کردن اکسل</button></div><input id="xf" type="file" accept=".xlsx,.xls" hidden onchange="importXl(this)"><p class="mut">فایل خروجی شامل شیت‌های گزارش (ماه انتخاب‌شده)، پرسنل، حضور و مساعده است. می‌توانید آن را در اکسل ویرایش کنید و دوباره وارد کنید. موارد هم‌نام و هم‌تاریخ جایگزین و بقیه اضافه می‌شوند.</p></div>
   <div class="card"><h3>پشتیبان‌گیری</h3><textarea id="bk" rows="4" placeholder="کد پشتیبان اینجا نمایش داده می‌شود"></textarea>
@@ -253,7 +259,7 @@ function addRec(){
  if(U.t=='w'){if(!U.i||!U.o)return toast('ساعت ورود و خروج را وارد کنید');if(U.i==U.o)return toast('ورود و خروج یکسان است')}
  S.recs=S.recs.filter(R=>!(R.e==U.emp&&R.y==U.y&&R.m==U.m&&R.d==U.d));
  const sx=U.t=='w'?S.shifts.find(z=>z.id==U.sh):null;
- S.recs.push({id:Date.now(),e:+U.emp,y:U.y,m:U.m,d:U.d,t:U.t,i:U.i,o:U.o,...(sx?{sn:sx.name,sd:(tm(sx.o)-tm(sx.i)+1440)%1440}:{})});save();render();toast('ثبت شد')}
+ S.recs.push({id:Date.now(),e:+U.emp,y:U.y,m:U.m,d:U.d,t:U.t,i:U.i,o:U.o,...(U.t=='w'&&U.br?{br:U.br}:{}),...(sx?{sn:sx.name,sd:(tm(sx.o)-tm(sx.i)+1440)%1440}:{})});U.br=0;save();render();toast('ثبت شد')}
 function addAdv(){const a=num($('#aa').value);if(a<=0)return toast('مبلغ را وارد کنید');
  S.adv.push({id:Date.now(),e:+U.emp,y:U.y,m:U.m,d:U.d,a});save();render();toast('مساعده ثبت شد')}
 function addPen(){const a=num($('#aa').value);if(a<=0)return toast('مبلغ را وارد کنید');
@@ -266,21 +272,21 @@ function saveEmp(){const n=$('#en').value.trim(),s=num($('#es').value);if(!n||s<
 function delEmp(id){if(!confirm('این فرد و تمام سوابقش حذف شود؟'))return;
  S.emps=S.emps.filter(e=>e.id!=id);S.recs=S.recs.filter(r=>r.e!=id);S.adv=S.adv.filter(a=>a.e!=id);S.pen=S.pen.filter(a=>a.e!=id);for(const k in S.slips)if(k.startsWith(id+'_'))delete S.slips[k];save();render()}
 function saveSet(){const g=id=>num($('#'+id).value),s=S.set;
- s.base=g('s_base');s.std=g('s_std')||8;s.mh=g('s_mh')||220;s.otm=g('s_otm')||1;s.ltm=g('s_ltm');s.tol=g('s_tol');s.dd=g('s_dd')||30;s.ly=g('s_ly');s.bs=$('#s_bs').value;
+ s.base=g('s_base');s.std=g('s_std')||8;s.mh=g('s_mh')||220;s.otm=g('s_otm')||1;s.ltm=g('s_ltm');s.tol=g('s_tol');s.brk=g('s_brk');s.dd=g('s_dd')||30;s.ly=g('s_ly');s.bs=$('#s_bs').value;
  save();toast('تنظیمات ذخیره شد')}
 const TL={w:'کارکرد',l:'مرخصی استحقاقی',s:'مرخصی استعلاجی',u:'غیبت'};
 const TR=Object.fromEntries(Object.entries(TL).map(([k,v])=>[v,k]));
-const H={e:['نام','حقوق ماهانه','مبنای اضافه‌کاری'],a:['نام','سال','ماه','روز','وضعیت','ورود','خروج','شیفت'],v:['نام','سال','ماه','روز','مبلغ'],p:['نام','سال','ماه','روز','مبلغ','علت']};
+const H={e:['نام','حقوق ماهانه','مبنای اضافه‌کاری'],a:['نام','سال','ماه','روز','وضعیت','ورود','خروج','شیفت','استراحت (دقیقه)'],v:['نام','سال','ماه','روز','مبلغ'],p:['نام','سال','ماه','روز','مبلغ','علت']};
 async function exportXl(){
  if(typeof XLSX=='undefined')return toast('کتابخانه اکسل بارگذاری نشد');
  const dl=window.claude&&claude.use?await claude.use('downloads'):null;
  if(!dl)return toast('ذخیره فایل در این نمایش ممکن نیست');
  const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};
  const add=(n,rows,hd)=>{const ws=XLSX.utils.json_to_sheet(rows,{header:hd});ws['!cols']=hd.map(()=>({wch:18}));XLSX.utils.book_append_sheet(wb,ws,n)};
- const rep=S.emps.map(e=>{const r=calc(e,U.y,U.m);return{'نام':e.name,'سال':U.y,'ماه':MN[U.m-1],'حقوق ماهانه':e.salary,'روز کارکرد':r.w,'جمع ساعت کار':+(r.wm/60).toFixed(2),'ساعت اضافه‌کاری':+(r.over/60).toFixed(2),'مبلغ اضافه‌کاری':Math.round(r.otPay),'ساعت کم‌کاری':+(r.short/60).toFixed(2),'کسر کم‌کاری':Math.round(r.shPay),'مرخصی استحقاقی (روز)':r.l,'مرخصی استعلاجی (روز)':r.sk,'غیبت و مازاد مرخصی (روز)':r.un+r.ex,'کسر غیبت':Math.round(r.unPay),'مساعده':Math.round(r.adv),'جریمه':Math.round(r.pen),'خالص پرداختی':Math.round(r.net)}});
- add('گزارش',rep,['نام','سال','ماه','حقوق ماهانه','روز کارکرد','جمع ساعت کار','ساعت اضافه‌کاری','مبلغ اضافه‌کاری','ساعت کم‌کاری','کسر کم‌کاری','مرخصی استحقاقی (روز)','مرخصی استعلاجی (روز)','غیبت و مازاد مرخصی (روز)','کسر غیبت','مساعده','جریمه','خالص پرداختی']);
+ const rep=S.emps.map(e=>{const r=calc(e,U.y,U.m);return{'نام':e.name,'سال':U.y,'ماه':MN[U.m-1],'حقوق ماهانه':e.salary,'روز کارکرد':r.w,'جمع ساعت کار':+(r.wm/60).toFixed(2),'ساعت اضافه‌کاری':+(r.over/60).toFixed(2),'مبلغ اضافه‌کاری':Math.round(r.otPay),'ساعت کم‌کاری':+(r.short/60).toFixed(2),'کسر کم‌کاری':Math.round(r.shPay),'مرخصی استحقاقی (روز)':r.l,'مرخصی استعلاجی (روز)':r.sk,'غیبت و مازاد مرخصی (روز)':r.un+r.ex,'کسر غیبت':Math.round(r.unPay),'کسر استراحت مازاد':Math.round(r.brPay),'مساعده':Math.round(r.adv),'جریمه':Math.round(r.pen),'خالص پرداختی':Math.round(r.net)}});
+ add('گزارش',rep,['نام','سال','ماه','حقوق ماهانه','روز کارکرد','جمع ساعت کار','ساعت اضافه‌کاری','مبلغ اضافه‌کاری','ساعت کم‌کاری','کسر کم‌کاری','مرخصی استحقاقی (روز)','مرخصی استعلاجی (روز)','غیبت و مازاد مرخصی (روز)','کسر غیبت','کسر استراحت مازاد','مساعده','جریمه','خالص پرداختی']);
  add('پرسنل',S.emps.map(e=>({'نام':e.name,'حقوق ماهانه':e.salary,'مبنای اضافه‌کاری':e.base||''})),H.e);
- add('حضور',S.recs.slice().sort((a,b)=>a.y-b.y||a.m-b.m||a.d-b.d).map(R=>({'نام':eName(R.e),'سال':R.y,'ماه':R.m,'روز':R.d,'وضعیت':TL[R.t],'ورود':R.t=='w'?R.i:'','خروج':R.t=='w'?R.o:'','شیفت':R.sn||''})),H.a);
+ add('حضور',S.recs.slice().sort((a,b)=>a.y-b.y||a.m-b.m||a.d-b.d).map(R=>({'نام':eName(R.e),'سال':R.y,'ماه':R.m,'روز':R.d,'وضعیت':TL[R.t],'ورود':R.t=='w'?R.i:'','خروج':R.t=='w'?R.o:'','شیفت':R.sn||'','استراحت (دقیقه)':R.br||''})),H.a);
  add('مساعده',S.adv.map(A=>({'نام':eName(A.e),'سال':A.y,'ماه':A.m,'روز':A.d,'مبلغ':A.a})),H.v);
  add('جریمه',S.pen.map(A=>({'نام':eName(A.e),'سال':A.y,'ماه':A.m,'روز':A.d,'مبلغ':A.a,'علت':A.n||''})),H.p);
  try{const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});
@@ -303,7 +309,7 @@ function importXl(inp){
    const i=pt(r['ورود']),o=pt(r['خروج']);
    if(!e||!t||m<1||m>12||d<1||d>31||y<1300||(t=='w'&&(!i||!o||i==o))){skip++;return}
    S.recs=S.recs.filter(R=>!(R.e==e&&R.y==y&&R.m==m&&R.d==d));const sn=t=='w'?String(r['شیفت']||'').trim():'',sx=sn?S.shifts.find(z=>z.name==sn):null;
-   S.recs.push({id:id++,e,y,m,d,t,i,o,...(sn?{sn,...(sx?{sd:(tm(sx.o)-tm(sx.i)+1440)%1440}:{})}:{})});nr++});
+   S.recs.push({id:id++,e,y,m,d,t,i,o,...(t=='w'&&num(r['استراحت (دقیقه)'])>0?{br:num(r['استراحت (دقیقه)'])}:{}),...(sn?{sn,...(sx?{sd:(tm(sx.o)-tm(sx.i)+1440)%1440}:{})}:{})});nr++});
   rows('مساعده').forEach(r=>{const e=eid(r['نام']),y=num(r['سال']),m=num(r['ماه']),d=num(r['روز']),a=num(r['مبلغ']);
    if(!e||a<=0||m<1||m>12||d<1||d>31||y<1300){skip++;return}
    if(S.adv.some(A=>A.e==e&&A.y==y&&A.m==m&&A.d==d&&A.a==a))return;
@@ -328,6 +334,7 @@ function genItems(e,y,m){
  add('e','اضافه‌کاری ('+hm(r.over)+')',r.otPay);
  add('d','کسر کم‌کاری ('+hm(r.short)+')',r.shPay);
  add('d','غیبت و مرخصی بدون حقوق ('+fa(r.un+r.ex)+' روز)',r.unPay);
+ add('d','کسر استراحت مازاد ('+hm(r.brx)+')',r.brPay);
  add('d','مساعده',r.adv);
  S.pen.filter(P=>P.e==e.id&&P.y==y&&P.m==m).sort((a,b)=>a.d-b.d).forEach(P=>add('d','جریمه'+(P.n?': '+P.n:'')+' ('+fa(P.d)+' '+MN[m-1]+')',P.a));
  return it}
