@@ -90,7 +90,7 @@ function g2j(dt){const p=P.formatToParts(dt);const g=t=>+p.find(x=>x.type===t).v
 function mlen(y,m){if(m<=6)return 31;if(m<=11)return 30;
  for(let d=19;d<=22;d++){const dt=Date.UTC(y+622,2,d),j=g2j(new Date(dt));if(j[0]==y+1&&j[1]==1&&j[2]==1)return g2j(new Date(dt-864e5))[2]}return 29}
 const now=new Date(),T=g2j(new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())));
-$('#dt').textContent=fa(T[2])+' '+MN[T[1]-1]+' '+fa(T[0]);
+$('#dt').textContent=fa(T[2])+' '+MN[T[1]-1]+' '+fa(T[0]).replace(/[٬,]/g,'');
 const U={tab:'rec',y:T[0],m:T[1],emp:'',d:T[2],i:'08:00',o:'16:00',t:'w',eid:'',sh:'',se:'',shid:'',init:0,at:'adv',sp:'',br:0};
 const WD=['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'];
 const fm=t=>String(t).replace(/\d/g,d=>FD[d]);
