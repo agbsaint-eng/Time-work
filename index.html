@@ -9,10 +9,12 @@
 <meta name="apple-mobile-web-app-title" content="ساعت کاری">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#ef492c">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' https://cdnjs.cloudflare.com; style-src 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src data: blob:; connect-src 'none'; form-action 'none'; base-uri 'none'">
+<meta name="referrer" content="no-referrer">
 <link href="https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;600;800&display=swap" rel="stylesheet">
 <style>
-:root{--bg:#fff7f4;--ink:#231f20;--brand:#ef492c;--card:#ffffff;--line:#f0dcd5;--mut:#7a6b66;--warn:#c47f00;--ok:#2f8f5b;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
-@media(prefers-color-scheme:dark){:root{--bg:#231f20;--ink:#fff7f4;--card:#2e2829;--line:#443b3c;--mut:#b9aaa5;--warn:#f0b43a;--ok:#4fc58a;color-scheme:dark}}
+:root{--bg:#fff7f4;--ink:#231f20;--brand:#ef492c;--card:#ffffff;--line:#f0dcd5;--mut:#7a6b66;--ok:#2f8f5b;color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px)}
+@media(prefers-color-scheme:dark){:root{--bg:#231f20;--ink:#fff7f4;--card:#2e2829;--line:#443b3c;--mut:#b9aaa5;--ok:#4fc58a;color-scheme:dark}}
 *{box-sizing:border-box}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
 html,body{margin:0;background:var(--bg);color:var(--ink);font-family:"Vazirmatn",Tahoma,sans-serif;font-size:15px}
@@ -27,9 +29,6 @@ input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);
 input,select,textarea{font-size:16px;min-width:0;max-width:100%}
 select{min-height:46px}
 textarea{resize:vertical}
-input[type=time],input[type=date]{-webkit-appearance:none;appearance:none;display:block;height:46px;min-height:46px;line-height:normal;text-align:center;overflow:hidden;padding-inline:6px}
-input[type=time]::-webkit-date-and-time-value,input[type=date]::-webkit-date-and-time-value{text-align:center;margin:0;min-width:0}
-input[type=time]::-webkit-datetime-edit,input[type=date]::-webkit-datetime-edit{padding:0}
 input:focus,select:focus{outline:2px solid var(--brand);outline-offset:0}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .g3{display:grid;grid-template-columns:1fr 1.3fr 1.1fr;gap:8px}
@@ -39,7 +38,7 @@ input:focus,select:focus{outline:2px solid var(--brand);outline-offset:0}
 .sm{width:auto;margin:0;padding:5px 10px;font-size:12px}
 .row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:8px 0;border-bottom:1px dashed var(--line)}
 .row:last-child{border:none}
-.mut{color:var(--mut);font-size:13px}.ok{color:var(--ok)}.bad{color:var(--brand)}.warn{color:var(--warn)}
+.mut{color:var(--mut);font-size:13px}.ok{color:var(--ok)}.bad{color:var(--brand)}
 .net{display:flex;justify-content:space-between;font-weight:800;font-size:17px;padding-top:10px;margin-top:6px;border-top:2px solid var(--line)}
 nav{position:fixed;inset-inline:0;bottom:0;background:var(--card);border-top:1px solid var(--line);display:flex;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px));z-index:5}
 nav button{flex:1;background:none;border:none;font:inherit;font-size:12px;line-height:1.45;color:var(--mut);padding:8px 2px;border-radius:10px;cursor:pointer;display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:2px}
@@ -75,29 +74,66 @@ const en=s=>String(s).replace(/[۰-۹]/g,d=>FD.indexOf(d)).replace(/[٠-٩]/g,d=
 const num=v=>parseFloat(en(v))||0;
 const cf=n=>n?fa(n).replace(/٬/g,','):'';
 const cm=el=>{const v=en(el.value).replace(/[^\d]/g,'');el.value=v?cf(+v):''};
-const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hm=m=>{m=Math.round(m);return fa(Math.floor(m/60))+':'+(m%60<10?'۰':'')+fa(m%60)};
 const MN=['فروردین','اردیبهشت','خرداد','تیر','مرداد','شهریور','مهر','آبان','آذر','دی','بهمن','اسفند'];
-const DEF={brk:30,std:8,tol:10,mh:220,otm:1.4,ltm:1,dd:30,da:1,ly:26,base:0,bs:'std',lp:100,lm:12};
-let S=null;try{S=JSON.parse(localStorage.getItem('wh1'))}catch(e){}
+const DEF={brk:30,std:8,tol:10,mh:220,otm:1.4,ltm:1,dd:30,da:1,ly:26,base:0,bs:'std',lp:100,lm:12,tf:'24'};
 const DS=()=>[{id:1,name:'شیفت روز',i:'08:00',o:'16:00'},{id:2,name:'شیفت عصر',i:'16:00',o:'00:00'}];
-S=S||{};S.shifts=S.shifts||DS();S.emps=S.emps||[];S.recs=S.recs||[];S.adv=S.adv||[];S.pen=S.pen||[];S.slips=S.slips||{};S.set={...DEF,...(S.set||{})};
+const N=(v,d=0)=>Number.isFinite(+v)&&v!==''&&v!==null?+v:d;
+const NP=(v,d=0)=>Math.max(0,N(v,d));
+const CT=(v,d)=>/^([01]?\d|2[0-3]):[0-5]\d$/.test(v)?v:d;
+const CS=(v,n=80)=>typeof v=='string'?v.slice(0,n):'';
+const CI=(v,a,b,d)=>{v=Math.round(N(v,d));return v<a||v>b?d:v};
+/* همهٔ داده‌های ورودی (حافظه، پشتیبان) قبل از استفاده پاک‌سازی و نوع‌بندی می‌شوند */
+function clean(d){
+ d=d&&typeof d=='object'?d:{};const arr=a=>Array.isArray(a)?a.filter(x=>x&&typeof x=='object'):[];
+ const o={set:{...DEF}},st=d.set&&typeof d.set=='object'?d.set:{};
+ for(const k of ['brk','std','tol','mh','otm','ltm','dd','ly','base','lp'])o.set[k]=NP(st[k],DEF[k]);
+ o.set.std=o.set.std||DEF.std;o.set.mh=o.set.mh||DEF.mh;o.set.dd=o.set.dd||DEF.dd;
+ o.set.da=st.da==0?0:1;o.set.lm=CI(st.lm,0,12,DEF.lm);o.set.tf=st.tf=='12'?'12':'24';o.set.bs=st.bs=='shift'?'shift':'std';o.set.co=CS(st.co,60);
+ o.shifts=d.shifts?arr(d.shifts).map(x=>({id:N(x.id),name:CS(x.name,40),i:CT(x.i,'08:00'),o:CT(x.o,'16:00')})):DS();
+ o.emps=arr(d.emps).map(e=>{const sch={};if(e.sch&&typeof e.sch=='object')for(const k in e.sch)if(/^[0-6]$/.test(k))sch[k]=N(e.sch[k]);
+  return{id:N(e.id),name:CS(e.name,60),salary:NP(e.salary),base:NP(e.base),sch}});
+ const ymd=x=>({y:CI(x.y,1300,1600,1400),m:CI(x.m,1,12,1),d:CI(x.d,1,31,1)});
+ o.recs=arr(d.recs).filter(r=>'wlsu'.includes(r.t)&&r.t).map(r=>({id:N(r.id),e:N(r.e),...ymd(r),t:r.t,i:CT(r.i,'08:00'),o:CT(r.o,'16:00'),
+  ...(r.br>0?{br:NP(r.br)}:{}),...(r.sn?{sn:CS(r.sn,40)}:{}),...(r.sd>0?{sd:NP(r.sd)}:{})}));
+ o.adv=arr(d.adv).map(a=>({id:N(a.id),e:N(a.e),...ymd(a),a:NP(a.a)}));
+ o.pen=arr(d.pen).map(a=>({id:N(a.id),e:N(a.e),...ymd(a),a:NP(a.a),n:CS(a.n,120)}));
+ o.slips={};const sl=d.slips&&typeof d.slips=='object'?d.slips:{};
+ for(const k in sl)if(/^\d+_\d+_\d+$/.test(k)&&sl[k]&&Array.isArray(sl[k].items))
+  o.slips[k]={items:sl[k].items.filter(x=>x&&typeof x=='object').map(x=>({id:N(x.id),k:x.k=='e'?'e':'d',n:CS(x.n,120),a:NP(x.a)}))};
+ return o}
+let S=null;try{S=JSON.parse(localStorage.getItem('wh1'))}catch(e){}
+S=clean(S);
 const save=()=>{try{localStorage.setItem('wh1',JSON.stringify(S))}catch(e){}};
 const toast=t=>{const e=$('#toast');e.textContent=t;e.style.display='block';setTimeout(()=>e.style.display='none',2200)};
 
-const P=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'});
-function g2j(dt){const p=P.formatToParts(dt);const g=t=>+p.find(x=>x.type===t).value;return[g('year'),g('month'),g('day')]}
+const PF=new Intl.DateTimeFormat('en-u-ca-persian-nu-latn',{year:'numeric',month:'numeric',day:'numeric',timeZone:'UTC'});
+function g2j(dt){const p=PF.formatToParts(dt);const g=t=>+p.find(x=>x.type===t).value;return[g('year'),g('month'),g('day')]}
 function mlen(y,m){if(m<=6)return 31;if(m<=11)return 30;
  for(let d=19;d<=22;d++){const dt=Date.UTC(y+622,2,d),j=g2j(new Date(dt));if(j[0]==y+1&&j[1]==1&&j[2]==1)return g2j(new Date(dt-864e5))[2]}return 29}
 const now=new Date(),T=g2j(new Date(Date.UTC(now.getFullYear(),now.getMonth(),now.getDate())));
 $('#dt').textContent=fa(T[2])+' '+MN[T[1]-1]+' '+fa(T[0]).replace(/[٬,]/g,'');
 const U={tab:'rec',y:T[0],m:T[1],emp:'',d:T[2],i:'08:00',o:'16:00',t:'w',eid:'',sh:'',se:'',shid:'',init:0,at:'adv',sp:'',br:0};
 const WD=['شنبه','یکشنبه','دوشنبه','سه‌شنبه','چهارشنبه','پنجشنبه','جمعه'];
-const fm=t=>String(t).replace(/\d/g,d=>FD[d]);
+const fd=t=>String(t).replace(/\d/g,d=>FD[d]);
+const fm=t=>{if(!t)return '';const[h,m]=String(t).split(':').map(Number);const mm=(m<10?'0':'')+m;
+ if(S.set.tf=='12')return fd((h%12||12)+':'+mm)+' '+(h<12?'صبح':'عصر');
+ return fd((h<10?'0':'')+h+':'+mm)};
+const hmt=m=>{m=Math.round(m);const h=Math.floor(m/60),n=m%60;return (h?fa(h)+' ساعت':'')+(h&&n?' و ':'')+(n||!h?fa(n)+' دقیقه':'')};
+const TPCB={t_i:v=>{U.i=v;tChg()},t_o:v=>{U.o=v;tChg()}};
+const tp=(id,v)=>{const[h,m]=(v||'08:00').split(':').map(Number),t12=S.set.tf=='12';
+ const ho=t12?Array.from({length:12},(_,i)=>i+1):Array.from({length:24},(_,i)=>i),hv=t12?(h%12||12):h;
+ const o=(a,sel,l)=>a.map(x=>`<option value="${x}"${x==sel?' selected':''}>${l(x)}</option>`).join('');
+ return `<div class="tp" id="${id}" data-v="${v||'08:00'}" style="display:flex;gap:6px;direction:ltr"><select style="flex:1" onchange="tpc(this)">${o(ho,hv,x=>fd(t12?x:(x<10?'0':'')+x))}</select><select style="flex:1" onchange="tpc(this)">${o(Array.from({length:60},(_,i)=>i),m,x=>fd((x<10?'0':'')+x))}</select>${t12?`<select style="flex:1.2;direction:rtl" onchange="tpc(this)"><option value="0"${h<12?' selected':''}>صبح</option><option value="1"${h>=12?' selected':''}>عصر</option></select>`:''}</div>`};
+function tpc(el){const p=el.parentNode,q=p.querySelectorAll('select');let h=+q[0].value;const m=+q[1].value;
+ if(q[2])h=h%12+(q[2].value=='1'?12:0);
+ const v=(h<10?'0':'')+h+':'+(m<10?'0':'')+m;p.dataset.v=v;if(TPCB[p.id])TPCB[p.id](v)}
+const tpv=id=>{const e=document.getElementById(id);return e?e.dataset.v:''};
 function wd(y,m,d){let b=0;for(let k=17;k<=24;k++){const t=Date.UTC(y+621,2,k),j=g2j(new Date(t));if(j[0]==y&&j[1]==1&&j[2]==1){b=t;break}}
  let n=d-1;for(let i=1;i<m;i++)n+=mlen(y,i);return (new Date(b+n*864e5).getUTCDay()+1)%7}
 const shName=id=>{const x=S.shifts.find(z=>z.id==id);return x?x.name:''};
-const shTxt=x=>x.name+' ('+fm(x.i)+' تا '+fm(x.o)+')';
+const shTxt=x=>esc(x.name)+' ('+fm(x.i)+' تا '+fm(x.o)+')';
 const shOpts=()=>[['','تعطیل / بدون شیفت'],...S.shifts.map(x=>[x.id,shTxt(x)])];
 function applySch(){const e=S.emps.find(x=>x.id==U.emp),sid=e&&e.sch?e.sch[wd(U.y,U.m,U.d)]:'';
  const x=S.shifts.find(z=>z.id==sid);if(x){U.sh=x.id;U.i=x.i;U.o=x.o}}
@@ -113,10 +149,11 @@ function prev(){
  else if(df<-c.tol){t='کم‌کاری '+hm(-df)+' ← − '+money(-df/60*e.salary/c.mh*c.ltm);cl='bad'}
  else t='مطابق ساعت استاندارد؛ بدون اضافه یا کسر';
  return `<div class="mut" style="margin-top:8px">کارکرد این روز: <b>${hm(mins)}</b> — <span class="${cl}">${t}</span></div>`}
+function brIn(){U.br=Math.max(0,Math.round(num($('#bh').value)*60+num($('#bm').value)));$('#pv').innerHTML=prev()+brPrev()}
 function brPrev(){const b=U.br||0,a=S.set.brk,e=S.emps.find(x=>x.id==U.emp);if(!b)return '';
- const x=b-a;if(x<=0)return `<div class="mut" style="margin-top:8px">استراحت: <b>${hm(b)}</b> — <span class="ok">در حد مجاز</span></div>`;
+ const x=b-a;if(x<=0)return `<div class="mut" style="margin-top:8px">استراحت: <b>${hmt(b)}</b> — <span class="ok">در حد مجاز</span></div>`;
  const p=e?x/60*e.salary/S.set.mh*S.set.ltm:0;
- return `<div class="mut" style="margin-top:8px">استراحت: <b>${hm(b)}</b> — <span class="bad">${hm(x)} بیش از مجاز ← − ${money(p)}</span></div>`}
+ return `<div class="mut" style="margin-top:8px">استراحت: <b>${hmt(b)}</b> — <span class="bad">${hmt(x)} بیش از مجاز ← − ${money(p)}</span></div>`}
 function shiftBox(){
  const e=S.emps.find(x=>x.id==U.emp),w=wd(U.y,U.m,U.d),sid=e&&e.sch?e.sch[w]:'',plan=Object.keys((e&&e.sch)||{}).length;
  const hint=plan?(sid&&shName(sid)?WD[w]+' — برنامه: '+esc(shName(sid)):WD[w]+' — در برنامهٔ هفتگی تعطیل است'):WD[w];
@@ -129,14 +166,14 @@ function shiftCards(){
  ${S.shifts.map(x=>`<div class="row"><div><b>${esc(x.name)}</b><div class="mut">${fm(x.i)} تا ${fm(x.o)} (${hm((tm(x.o)-tm(x.i)+1440)%1440)})</div></div><span><button class="btn s sm" onclick="U.shid=${x.id};render()">ویرایش</button> <button class="btn s sm" onclick="delShift(${x.id})">حذف</button></span></div>`).join('')||'<div class="mut">شیفتی تعریف نشده</div>'}
  <h3 style="margin-top:14px">${sf.id?'ویرایش':'افزودن'} شیفت</h3>
  <label>نام شیفت</label><input id="sn_n" value="${esc(sf.name||'')}" placeholder="مثلاً شیفت عصر">
- <div class="g2"><div><label>شروع</label><input id="sn_i" type="time" value="${sf.i||'08:00'}"></div><div><label>پایان</label><input id="sn_o" type="time" value="${sf.o||'16:00'}"></div></div>
+ <div class="g2"><div><label>شروع</label>${tp('sn_i',sf.i||'08:00')}</div><div><label>پایان</label>${tp('sn_o',sf.o||'16:00')}</div></div>
  <button class="btn" onclick="saveShift()">ذخیره شیفت</button>${sf.id?'<button class="btn s" onclick="U.shid=\'\';render()">انصراف</button>':''}</div>
  <div class="card"><h3>برنامهٔ هفتگی پرسنل</h3>
  ${S.emps.length&&S.shifts.length?`<label>نفر</label><select onchange="U.se=this.value;render()">${opts(S.emps.map(x=>[x.id,esc(x.name)]),U.se)}</select>
  ${WD.map((n,i)=>`<div class="row"><span>${n}</span><select style="width:64%" onchange="setSch(${i},this.value)">${opts(shOpts(),sch[i]||'')}</select></div>`).join('')}
  <p class="mut">با انتخاب این فرد و تاریخ در بخش «ثبت»، شیفت همان روز هفته خودکار انتخاب می‌شود. در هر روز می‌توانید شیفت را دستی عوض کنید.</p>`:'<div class="mut">ابتدا پرسنل و شیفت تعریف کنید.</div>'}</div>
  `}
-function saveShift(){const n=$('#sn_n').value.trim(),i=$('#sn_i').value,o=$('#sn_o').value;
+function saveShift(){const n=$('#sn_n').value.trim(),i=tpv('sn_i'),o=tpv('sn_o');
  if(!n||!i||!o)return toast('نام و ساعت شیفت را وارد کنید');if(i==o)return toast('شروع و پایان یکسان است');
  const x=S.shifts.find(z=>z.id==U.shid);
  if(x){x.name=n;x.i=i;x.o=o}else S.shifts.push({id:Date.now(),name:n,i,o});
@@ -174,7 +211,8 @@ const empOpts=()=>opts(S.emps.map(e=>[e.id,esc(e.name)]),U.emp);
 const monthBar=()=>`<div class="g2"><div><label>ماه</label><select onchange="U.m=+this.value;render()">${opts(MN.map((n,i)=>[i+1,n]),U.m)}</select></div><div><label>سال</label><select onchange="U.y=+this.value;render()">${opts([T[0]-2,T[0]-1,T[0],T[0]+1].map(y=>[y,fa(y).replace(/٬/g,'')]),U.y)}</select></div></div>`;
 const dayOpts=()=>{const n=mlen(U.y,U.m);if(U.d>n)U.d=n;return opts(Array.from({length:n},(_,i)=>[i+1,fa(i+1)]),U.d)};
 const dateBar=()=>`<div class="g3"><div><label>روز</label><select onchange="U.d=+this.value;if(U.tab=='rec')pick()">${dayOpts()}</select></div><div><label>ماه</label><select onchange="U.m=+this.value;pick()">${opts(MN.map((n,i)=>[i+1,n]),U.m)}</select></div><div><label>سال</label><select onchange="U.y=+this.value;pick()">${opts([T[0]-2,T[0]-1,T[0],T[0]+1].map(y=>[y,fa(y).replace(/٬/g,'')]),U.y)}</select></div></div>`;
-const eName=id=>{const e=S.emps.find(x=>x.id==id);return e?esc(e.name):'(حذف‌شده)'};
+const eRaw=id=>{const e=S.emps.find(x=>x.id==id);return e?e.name:'(حذف‌شده)'};
+const eName=id=>esc(eRaw(id));
 const noEmp=()=>`<div class="card mut">ابتدا از بخش «پرسنل» یک نفر اضافه کنید.</div>`;
 
 function view(){
@@ -187,9 +225,9 @@ function view(){
   <label>نفر</label><select onchange="U.emp=this.value;pick()">${empOpts()}</select>
   ${dateBar()}
   <label>وضعیت</label><select onchange="U.t=this.value;render()">${opts(Object.entries(TY),U.t)}</select>
-  ${U.t=='w'?`${shiftBox()}<div class="g2"><div><label>ساعت ورود</label><input type="time" value="${U.i}" onchange="U.i=this.value;tChg()"></div><div><label>ساعت خروج</label><input type="time" value="${U.o}" onchange="U.o=this.value;tChg()"></div></div><label>مدت استراحت در این روز (دقیقه)</label><input inputmode="numeric" placeholder="مثلاً ۴۵ (مجاز: ${fa(S.set.brk)} دقیقه)" value="${U.br?fa(U.br).replace(/٬/g,''):''}" oninput="U.br=num(this.value);$('#pv').innerHTML=prev()+brPrev()"><div id="pv">${prev()+brPrev()}</div>`:''}
+  ${U.t=='w'?`${shiftBox()}<div class="g2"><div><label>ساعت ورود</label>${tp('t_i',U.i)}</div><div><label>ساعت خروج</label>${tp('t_o',U.o)}</div></div><label>مدت استراحت در این روز (مجاز: ${hmt(S.set.brk)})</label><div class="g2"><div><input id="bh" inputmode="numeric" placeholder="ساعت" value="${U.br>=60?fa(Math.floor(U.br/60)).replace(/٬/g,''):''}" oninput="brIn()"></div><div><input id="bm" inputmode="numeric" placeholder="دقیقه" value="${U.br%60?fa(U.br%60).replace(/٬/g,''):''}" oninput="brIn()"></div></div><div id="pv">${prev()+brPrev()}</div>`:''}
   <button class="btn" onclick="addRec()">ثبت</button></div>
-  <div class="card"><h3>سوابق این ماه</h3>${list.map(R=>`<div class="row"><div><b>${fa(R.d)} ${MN[R.m-1]}</b><div class="mut">${R.t=='w'?R.i.replace(/\d/g,d=>FD[d])+' تا '+R.o.replace(/\d/g,d=>FD[d])+' ('+hm((tm(R.o)-tm(R.i)+1440)%1440)+')'+(R.sn?' — '+esc(R.sn):'')+(R.br?' — استراحت '+hm(R.br):''):TY[R.t]}</div></div><button class="btn s sm" onclick="del('recs',${R.id})">حذف</button></div>`).join('')||'<div class="mut">موردی نیست</div>'}</div>`}
+  <div class="card"><h3>سوابق این ماه</h3>${list.map(R=>`<div class="row"><div><b>${fa(R.d)} ${MN[R.m-1]}</b><div class="mut">${R.t=='w'?fm(R.i)+' تا '+fm(R.o)+' ('+hm((tm(R.o)-tm(R.i)+1440)%1440)+')'+(R.sn?' — '+esc(R.sn):'')+(R.br?' — استراحت '+hmt(R.br):''):TY[R.t]}</div></div><button class="btn s sm" onclick="del('recs',${R.id})">حذف</button></div>`).join('')||'<div class="mut">موردی نیست</div>'}</div>`}
  if(U.tab=='rep'){
   if(!S.emps.length)return noEmp();
   let tot=0;
@@ -250,9 +288,10 @@ function view(){
  const s=S.set,F=(id,l,v)=>`<div><label>${l}</label><input id="${id}" inputmode="decimal" value="${fa(v).replace(/٬/g,'')}"></div>`;
  return shiftCards()+`<div class="card"><h3>تنظیمات محاسبه</h3>
   <label>مبنای عمومی محاسبه اضافه‌کاری (تومان؛ خالی = همان حقوق)</label><input id="s_base" inputmode="numeric" oninput="cm(this)" value="${cf(s.base)}">
-  <div class="g2">${F('s_std','ساعت کار روزانه',s.std)}${F('s_mh','ساعت کار ماهانه',s.mh)}${F('s_otm','ضریب اضافه‌کاری',s.otm)}${F('s_ltm','ضریب کسر کم‌کاری',s.ltm)}${F('s_tol','تلورانس (دقیقه)',s.tol)}${F('s_brk','استراحت مجاز روزانه (دقیقه)',s.brk)}${F('s_dd','تقسیم حقوق روزانه بر',s.dd)}${F('s_ly','مرخصی سالانه (روز)',s.ly)}${F('s_lp','پرداخت هر روز مرخصی استفاده‌نشده (درصد حقوق روزانه)',s.lp)}</div>
+  <div class="g2">${F('s_std','ساعت کار روزانه',s.std)}${F('s_mh','ساعت کار ماهانه',s.mh)}${F('s_otm','ضریب اضافه‌کاری',s.otm)}${F('s_ltm','ضریب کسر کم‌کاری',s.ltm)}${F('s_tol','تلورانس (دقیقه)',s.tol)}${F('s_brkh','استراحت مجاز روزانه (ساعت)',Math.floor(s.brk/60))}${F('s_brkm','استراحت مجاز روزانه (دقیقه)',s.brk%60)}${F('s_dd','تقسیم حقوق روزانه بر',s.dd)}${F('s_ly','مرخصی سالانه (روز)',s.ly)}${F('s_lp','پرداخت هر روز مرخصی استفاده‌نشده (درصد حقوق روزانه)',s.lp)}</div>
   <label>ماه پرداخت مرخصی استفاده‌نشده (پایان سال)</label><select id="s_lm"><option value="0"${!s.lm?' selected':''}>پرداخت نشود</option>${MN.map((n,i)=>`<option value="${i+1}"${s.lm==i+1?' selected':''}>${n}</option>`).join('')}</select>
   <label>تعداد روزهای ماه برای کسر روزانه</label><select id="s_da"><option value="1"${s.da?' selected':''}>خودکار از تقویم (۲۹ تا ۳۱ روز، طبق ماه شمسی)</option><option value="0"${s.da?'':' selected'}>عدد ثابت (فیلد «تقسیم حقوق روزانه بر»)</option></select>
+  <label>نمایش ساعت</label><select id="s_tf"><option value="24"${s.tf!='12'?' selected':''}>۲۴ ساعته (مثلاً ۱۶:۰۰)</option><option value="12"${s.tf=='12'?' selected':''}>صبح / عصر (مثلاً ۴:۰۰ عصر)</option></select>
   <label>مبنای مقایسهٔ ساعت کارکرد</label><select id="s_bs"><option value="std"${s.bs!='shift'?' selected':''}>ساعت کار روزانه عمومی (جابه‌جایی شیفت با ساعت واقعی حساب می‌شود)</option><option value="shift"${s.bs=='shift'?' selected':''}>طول همان شیفت</option></select>
   <p class="mut">اضافه‌کاری ساعتی = مبنا ÷ ساعت ماهانه × ضریب. کسر ساعتی = حقوق ÷ ساعت ماهانه × ضریب کسر. تفاوت کمتر از تلورانس نادیده گرفته می‌شود. حقوق بر اساس روزهای ثبت‌شده محاسبه می‌شود: روزهای کارکرد، مرخصی استحقاقی و استعلاجی حقوق دارند و روزهای ثبت‌نشده یا غیبت کسر می‌شوند. مانده مرخصی سال در «ماه پرداخت» به‌صورت نقدی با درصدی که تعیین کرده‌اید پرداخت می‌شود. مرخصی بیش از مانده سال، مثل مرخصی بدون حقوق کسر می‌شود. استراحت بیش از مقدار مجاز روزانه، ساعتی مثل کم‌کاری (حقوق ÷ ساعت ماهانه × ضریب کسر) کسر می‌شود و جدا از ساعت ورود و خروج حساب می‌شود.</p>
   <button class="btn" onclick="saveSet()">ذخیره تنظیمات</button></div>
@@ -263,7 +302,7 @@ function view(){
 
 function render(){
  $('#nav').innerHTML=TABS.map(([k,i,t])=>`<button class="${U.tab==k?'on':''}" onclick="U.tab='${k}';render();scrollTo(0,0)"><b>${i}</b>${t}</button>`).join('');
- $('#app').innerHTML=(U.tab=='slip'?'':banner())+view();if(U.tab=='slip')slipPrev();if(typeof fitNav=='function')fitNav()}
+ $('#app').innerHTML=(U.tab=='slip'?'':banner())+view();if(U.tab=='slip')slipPrev();fitNav()}
 function addRec(){
  if(U.t=='w'){if(!U.i||!U.o)return toast('ساعت ورود و خروج را وارد کنید');if(U.i==U.o)return toast('ورود و خروج یکسان است')}
  S.recs=S.recs.filter(R=>!(R.e==U.emp&&R.y==U.y&&R.m==U.m&&R.d==U.d));
@@ -281,17 +320,16 @@ function saveEmp(){const n=$('#en').value.trim(),s=num($('#es').value);if(!n||s<
 function delEmp(id){if(!confirm('این فرد و تمام سوابقش حذف شود؟'))return;
  S.emps=S.emps.filter(e=>e.id!=id);S.recs=S.recs.filter(r=>r.e!=id);S.adv=S.adv.filter(a=>a.e!=id);S.pen=S.pen.filter(a=>a.e!=id);for(const k in S.slips)if(k.startsWith(id+'_'))delete S.slips[k];save();render()}
 function saveSet(){const g=id=>num($('#'+id).value),s=S.set;
- s.base=g('s_base');s.std=g('s_std')||8;s.mh=g('s_mh')||220;s.otm=g('s_otm')||1;s.ltm=g('s_ltm');s.tol=g('s_tol');s.brk=g('s_brk');s.dd=g('s_dd')||30;s.da=$('#s_da').value=='1'?1:0;s.ly=g('s_ly');s.lp=g('s_lp');s.lm=+$('#s_lm').value;s.bs=$('#s_bs').value;
- save();toast('تنظیمات ذخیره شد')}
+ const p=id=>Math.max(0,g(id));
+ s.base=p('s_base');s.std=p('s_std')||8;s.mh=p('s_mh')||220;s.otm=p('s_otm')||1;s.ltm=p('s_ltm');s.tol=p('s_tol');s.brk=p('s_brkh')*60+p('s_brkm');s.tf=$('#s_tf').value;s.dd=p('s_dd')||30;s.da=$('#s_da').value=='1'?1:0;s.ly=p('s_ly');s.lp=p('s_lp');s.lm=+$('#s_lm').value;s.bs=$('#s_bs').value;
+ save();render();toast('تنظیمات ذخیره شد')}
 const TL={w:'کارکرد',l:'مرخصی استحقاقی',s:'مرخصی استعلاجی',u:'غیبت'};
 const TR=Object.fromEntries(Object.entries(TL).map(([k,v])=>[v,k]));
 const H={e:['نام','حقوق ماهانه','مبنای اضافه‌کاری'],a:['نام','سال','ماه','روز','وضعیت','ورود','خروج','شیفت','استراحت (دقیقه)'],v:['نام','سال','ماه','روز','مبلغ'],p:['نام','سال','ماه','روز','مبلغ','علت']};
 const XL_MIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
-async function saveFile(blob,name,mime){
- let dl=null;try{dl=window.claude&&claude.use?await claude.use('downloads'):null}catch(_){}
- if(dl){await dl.save({filename:name,data:blob});return}
+async function saveFile(blob,name,mime,noShare){
  const f=new File([blob],name,{type:mime});
- if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}
+ if(!noShare&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}
  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 async function exportXl(){
  if(typeof XLSX=='undefined')return toast('کتابخانه اکسل بارگذاری نشد');
@@ -300,14 +338,15 @@ async function exportXl(){
  const rep=S.emps.map(e=>{const r=calc(e,U.y,U.m);return{'نام':e.name,'سال':U.y,'ماه':MN[U.m-1],'حقوق ماهانه':e.salary,'روز کارکرد':r.w,'جمع ساعت کار':+(r.wm/60).toFixed(2),'ساعت اضافه‌کاری':+(r.over/60).toFixed(2),'مبلغ اضافه‌کاری':Math.round(r.otPay),'ساعت کم‌کاری':+(r.short/60).toFixed(2),'کسر کم‌کاری':Math.round(r.shPay),'مرخصی استحقاقی (روز)':r.l,'مرخصی استعلاجی (روز)':r.sk,'غیبت و مازاد مرخصی (روز)':r.un+r.ex,'کسر غیبت':Math.round(r.unPay),'روز ثبت‌نشده':r.unrec,'کسر روز ثبت‌نشده':Math.round(r.urPay),'پرداخت مرخصی استفاده‌نشده':Math.round(r.lpPay),'کسر استراحت مازاد':Math.round(r.brPay),'مساعده':Math.round(r.adv),'جریمه':Math.round(r.pen),'خالص پرداختی':Math.round(r.net)}});
  add('گزارش',rep,['نام','سال','ماه','حقوق ماهانه','روز کارکرد','جمع ساعت کار','ساعت اضافه‌کاری','مبلغ اضافه‌کاری','ساعت کم‌کاری','کسر کم‌کاری','مرخصی استحقاقی (روز)','مرخصی استعلاجی (روز)','غیبت و مازاد مرخصی (روز)','کسر غیبت','روز ثبت‌نشده','کسر روز ثبت‌نشده','پرداخت مرخصی استفاده‌نشده','کسر استراحت مازاد','مساعده','جریمه','خالص پرداختی']);
  add('پرسنل',S.emps.map(e=>({'نام':e.name,'حقوق ماهانه':e.salary,'مبنای اضافه‌کاری':e.base||''})),H.e);
- add('حضور',S.recs.slice().sort((a,b)=>a.y-b.y||a.m-b.m||a.d-b.d).map(R=>({'نام':eName(R.e),'سال':R.y,'ماه':R.m,'روز':R.d,'وضعیت':TL[R.t],'ورود':R.t=='w'?R.i:'','خروج':R.t=='w'?R.o:'','شیفت':R.sn||'','استراحت (دقیقه)':R.br||''})),H.a);
- add('مساعده',S.adv.map(A=>({'نام':eName(A.e),'سال':A.y,'ماه':A.m,'روز':A.d,'مبلغ':A.a})),H.v);
- add('جریمه',S.pen.map(A=>({'نام':eName(A.e),'سال':A.y,'ماه':A.m,'روز':A.d,'مبلغ':A.a,'علت':A.n||''})),H.p);
+ add('حضور',S.recs.slice().sort((a,b)=>a.y-b.y||a.m-b.m||a.d-b.d).map(R=>({'نام':eRaw(R.e),'سال':R.y,'ماه':R.m,'روز':R.d,'وضعیت':TL[R.t],'ورود':R.t=='w'?R.i:'','خروج':R.t=='w'?R.o:'','شیفت':R.sn||'','استراحت (دقیقه)':R.br||''})),H.a);
+ add('مساعده',S.adv.map(A=>({'نام':eRaw(A.e),'سال':A.y,'ماه':A.m,'روز':A.d,'مبلغ':A.a})),H.v);
+ add('جریمه',S.pen.map(A=>({'نام':eRaw(A.e),'سال':A.y,'ماه':A.m,'روز':A.d,'مبلغ':A.a,'علت':A.n||''})),H.p);
  try{const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});
   await saveFile(new Blob([out],{type:XL_MIME}),'worktime-'+U.y+'-'+U.m+'.xlsx',XL_MIME);toast('فایل اکسل آماده شد')}
  catch(e){if(e&&(e.code=='declined'||e.name=='AbortError'))return;toast('ذخیره فایل انجام نشد')}}
 function importXl(inp){
  const f=inp.files[0];if(!f)return;
+ if(f.size>5e6){inp.value='';return toast('حجم فایل بیش از حد مجاز است')}
  if(typeof XLSX=='undefined'){inp.value='';return toast('کتابخانه اکسل بارگذاری نشد')}
  const rd=new FileReader();
  rd.onload=()=>{try{
@@ -335,7 +374,7 @@ function importXl(inp){
    save();render();toast('وارد شد: '+fa(ne)+' نفر، '+fa(nr)+' کارکرد، '+fa(na)+' مساعده، '+fa(np)+' جریمه'+(skip?' — '+fa(skip)+' ردیف نامعتبر':''))
  }catch(e){toast('فایل اکسل نامعتبر است')}};
  rd.readAsArrayBuffer(f);inp.value=''}
-function restore(){try{const d=JSON.parse($('#bk').value);if(!d.emps)throw 0;S=d;S.set={...DEF,...(S.set||{})};S.recs=S.recs||[];S.adv=S.adv||[];S.pen=S.pen||[];S.slips=S.slips||{};S.shifts=S.shifts||DS();save();render();toast('بازیابی شد')}catch(e){toast('کد نامعتبر است')}}
+function restore(){try{const d=JSON.parse($('#bk').value);if(!d||!Array.isArray(d.emps))throw 0;S=clean(d);save();render();toast('بازیابی شد')}catch(e){toast('کد نامعتبر است')}}
 
 /* ===== فیش حقوقی ===== */
 const SK=(e,y,m)=>e+'_'+y+'_'+m;
@@ -352,7 +391,7 @@ function genItems(e,y,m){
  add('d','روزهای ثبت‌نشده ('+fa(r.unrec)+' روز)',r.urPay);
  add('d','کسر استراحت مازاد ('+hm(r.brx)+')',r.brPay);
  add('d','مساعده',r.adv);
- S.pen.filter(P=>P.e==e.id&&P.y==y&&P.m==m).sort((a,b)=>a.d-b.d).forEach(P=>add('d','جریمه'+(P.n?': '+P.n:'')+' ('+fa(P.d)+' '+MN[m-1]+')',P.a));
+ S.pen.filter(x=>x.e==e.id&&x.y==y&&x.m==m).sort((a,b)=>a.d-b.d).forEach(x=>add('d','جریمه'+(x.n?': '+x.n:'')+' ('+fa(x.d)+' '+MN[m-1]+')',x.a));
  return it}
 const slipItems=(e,y,m)=>(S.slips[SK(e.id,y,m)]||{}).items||genItems(e,y,m);
 function slipEns(){const e=S.emps.find(x=>x.id==U.sp),k=SK(e.id,U.y,U.m);if(!S.slips[k])S.slips[k]={items:genItems(e,U.y,U.m)};return S.slips[k]}
@@ -363,7 +402,7 @@ function slReset(){if(!confirm('فیش از روی اطلاعات ثبت‌شد�
  const e=S.emps.find(x=>x.id==U.sp);delete S.slips[SK(e.id,U.y,U.m)];save();render();toast('فیش بازسازی شد')}
 function slipTotal(){const e=S.emps.find(x=>x.id==U.sp),t=$('#sltot');if(e&&t)t.textContent=money(slipNet(slipItems(e,U.y,U.m)))}
 function banner(){const n=mlen(T[0],T[1]);let y=T[0],m=T[1];
- if(T[2]>=n-1){}else if(T[2]<=3){m--;if(m<1){m=12;y--}}else return '';
+ if(T[2]<=3){m--;if(m<1){m=12;y--}}else if(T[2]<n-1)return '';
  return `<div class="card" style="border-color:var(--brand)"><b>🧾 وقت صدور فیش حقوقی ${MN[m-1]} ${fy(y)}</b><div class="mut" style="margin-top:4px">فیش‌ها را بررسی کنید و به‌صورت تصویر ذخیره کنید.</div><button class="btn sm" style="margin-top:8px" onclick="U.y=${y};U.m=${m};U.tab='slip';render();scrollTo(0,0)">رفتن به فیش‌ها</button></div>`}
 
 const fontsReady=async()=>{try{await Promise.all(['400','600','800'].map(w=>document.fonts.load(w+' 20px Vazirmatn')))}catch(_){}};
@@ -416,19 +455,13 @@ async function drawSlip(e,y,m){
 let spT;
 function slipPrev(){clearTimeout(spT);spT=setTimeout(async()=>{const e=S.emps.find(x=>x.id==U.sp),im=$('#slimg');if(!e||!im)return;
  try{const c=await drawSlip(e,U.y,U.m);if($('#slimg'))$('#slimg').src=c.toDataURL('image/png')}catch(_){}},150)}
-async function saveImg(blob,name,all){
- let dl=null;try{dl=window.claude&&claude.use?await claude.use('downloads'):null}catch(_){}
- if(dl){await dl.save({filename:name,data:blob});return}
- const f=new File([blob],name,{type:'image/png'});
- if(!all&&navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}
- const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 const slName=(e,y,m)=>'payslip-'+y+'-'+String(m).padStart(2,'0')+'-'+(S.emps.indexOf(e)+1)+'.png';
 const toBlob=c=>new Promise(r=>c.toBlob(r,'image/png'));
 async function slipSave(){const e=S.emps.find(x=>x.id==U.sp);if(!e)return;
- try{const b=await toBlob(await drawSlip(e,U.y,U.m));await saveImg(b,slName(e,U.y,U.m));toast('فیش ذخیره شد')}
+ try{const b=await toBlob(await drawSlip(e,U.y,U.m));await saveFile(b,slName(e,U.y,U.m),'image/png');toast('فیش ذخیره شد')}
  catch(er){if(er&&(er.code=='declined'||er.name=='AbortError'))return;toast('ذخیره انجام نشد؛ روی پیش‌نمایش نگه دارید و ذخیره کنید')}}
 async function slipAll(){let n=0;
- try{for(const e of S.emps){const b=await toBlob(await drawSlip(e,U.y,U.m));await saveImg(b,slName(e,U.y,U.m),true);n++;await new Promise(r=>setTimeout(r,400))}toast(fa(n)+' فیش ذخیره شد')}
+ try{for(const e of S.emps){const b=await toBlob(await drawSlip(e,U.y,U.m));await saveFile(b,slName(e,U.y,U.m),'image/png',true);n++;await new Promise(r=>setTimeout(r,400))}toast(fa(n)+' فیش ذخیره شد')}
  catch(er){if(er&&er.code=='declined')return;toast('ذخیره انجام نشد ('+fa(n)+' فیش ذخیره شد)')}}
 render();
 function fitNav(){const n=$('#nav');if(n)document.body.style.paddingBottom=(n.offsetHeight+28)+'px'}
