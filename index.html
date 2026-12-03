@@ -101,6 +101,7 @@ const shTxt=x=>x.name+' ('+fm(x.i)+' تا '+fm(x.o)+')';
 const shOpts=()=>[['','تعطیل / بدون شیفت'],...S.shifts.map(x=>[x.id,shTxt(x)])];
 function applySch(){const e=S.emps.find(x=>x.id==U.emp),sid=e&&e.sch?e.sch[wd(U.y,U.m,U.d)]:'';
  const x=S.shifts.find(z=>z.id==sid);if(x){U.sh=x.id;U.i=x.i;U.o=x.o}}
+function tChg(){U.sh='';const s=$('#shsel');if(s)s.value='';const p=$('#pv');if(p)p.innerHTML=prev()+brPrev()}
 function pick(){if(U.tab=='rec')applySch();render()}
 function setSh(v){U.sh=v;const x=S.shifts.find(z=>z.id==v);if(x){U.i=x.i;U.o=x.o}render()}
 function prev(){
@@ -119,7 +120,7 @@ function brPrev(){const b=U.br||0,a=S.set.brk,e=S.emps.find(x=>x.id==U.emp);if(!
 function shiftBox(){
  const e=S.emps.find(x=>x.id==U.emp),w=wd(U.y,U.m,U.d),sid=e&&e.sch?e.sch[w]:'',plan=Object.keys((e&&e.sch)||{}).length;
  const hint=plan?(sid&&shName(sid)?WD[w]+' — برنامه: '+esc(shName(sid)):WD[w]+' — در برنامهٔ هفتگی تعطیل است'):WD[w];
- return `<label>شیفت</label><select onchange="setSh(this.value)">${opts([['','ساعت دستی'],...S.shifts.map(x=>[x.id,shTxt(x)])],U.sh)}</select><div class="mut" style="margin-top:4px">${hint}</div>`}
+ return `<label>شیفت</label><select id="shsel" onchange="setSh(this.value)">${opts([['','ساعت دستی'],...S.shifts.map(x=>[x.id,shTxt(x)])],U.sh)}</select><div class="mut" style="margin-top:4px">${hint}</div>`}
 function shiftCards(){
  const sf=S.shifts.find(x=>x.id==U.shid)||{};
  if(!U.se||!S.emps.some(e=>e.id==U.se))U.se=S.emps.length?S.emps[0].id:'';
@@ -182,7 +183,7 @@ function view(){
   <label>نفر</label><select onchange="U.emp=this.value;pick()">${empOpts()}</select>
   ${dateBar()}
   <label>وضعیت</label><select onchange="U.t=this.value;render()">${opts(Object.entries(TY),U.t)}</select>
-  ${U.t=='w'?`${shiftBox()}<div class="g2"><div><label>ساعت ورود</label><input type="time" value="${U.i}" onchange="U.i=this.value;U.sh='';render()"></div><div><label>ساعت خروج</label><input type="time" value="${U.o}" onchange="U.o=this.value;U.sh='';render()"></div></div><label>مدت استراحت در این روز (دقیقه)</label><input inputmode="numeric" placeholder="مثلاً ۴۵ (مجاز: ${fa(S.set.brk)} دقیقه)" value="${U.br?fa(U.br).replace(/٬/g,''):''}" oninput="U.br=num(this.value);$('#pv').innerHTML=prev()+brPrev()"><div id="pv">${prev()+brPrev()}</div>`:''}
+  ${U.t=='w'?`${shiftBox()}<div class="g2"><div><label>ساعت ورود</label><input type="time" value="${U.i}" onchange="U.i=this.value;tChg()"></div><div><label>ساعت خروج</label><input type="time" value="${U.o}" onchange="U.o=this.value;tChg()"></div></div><label>مدت استراحت در این روز (دقیقه)</label><input inputmode="numeric" placeholder="مثلاً ۴۵ (مجاز: ${fa(S.set.brk)} دقیقه)" value="${U.br?fa(U.br).replace(/٬/g,''):''}" oninput="U.br=num(this.value);$('#pv').innerHTML=prev()+brPrev()"><div id="pv">${prev()+brPrev()}</div>`:''}
   <button class="btn" onclick="addRec()">ثبت</button></div>
   <div class="card"><h3>سوابق این ماه</h3>${list.map(R=>`<div class="row"><div><b>${fa(R.d)} ${MN[R.m-1]}</b><div class="mut">${R.t=='w'?R.i.replace(/\d/g,d=>FD[d])+' تا '+R.o.replace(/\d/g,d=>FD[d])+' ('+hm((tm(R.o)-tm(R.i)+1440)%1440)+')'+(R.sn?' — '+esc(R.sn):'')+(R.br?' — استراحت '+hm(R.br):''):TY[R.t]}</div></div><button class="btn s sm" onclick="del('recs',${R.id})">حذف</button></div>`).join('')||'<div class="mut">موردی نیست</div>'}</div>`}
  if(U.tab=='rep'){
@@ -278,10 +279,15 @@ function saveSet(){const g=id=>num($('#'+id).value),s=S.set;
 const TL={w:'کارکرد',l:'مرخصی استحقاقی',s:'مرخصی استعلاجی',u:'غیبت'};
 const TR=Object.fromEntries(Object.entries(TL).map(([k,v])=>[v,k]));
 const H={e:['نام','حقوق ماهانه','مبنای اضافه‌کاری'],a:['نام','سال','ماه','روز','وضعیت','ورود','خروج','شیفت','استراحت (دقیقه)'],v:['نام','سال','ماه','روز','مبلغ'],p:['نام','سال','ماه','روز','مبلغ','علت']};
+const XL_MIME='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+async function saveFile(blob,name,mime){
+ let dl=null;try{dl=window.claude&&claude.use?await claude.use('downloads'):null}catch(_){}
+ if(dl){await dl.save({filename:name,data:blob});return}
+ const f=new File([blob],name,{type:mime});
+ if(navigator.canShare&&navigator.canShare({files:[f]})){await navigator.share({files:[f]});return}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
 async function exportXl(){
  if(typeof XLSX=='undefined')return toast('کتابخانه اکسل بارگذاری نشد');
- const dl=window.claude&&claude.use?await claude.use('downloads'):null;
- if(!dl)return toast('ذخیره فایل در این نمایش ممکن نیست');
  const wb=XLSX.utils.book_new();wb.Workbook={Views:[{RTL:true}]};
  const add=(n,rows,hd)=>{const ws=XLSX.utils.json_to_sheet(rows,{header:hd});ws['!cols']=hd.map(()=>({wch:18}));XLSX.utils.book_append_sheet(wb,ws,n)};
  const rep=S.emps.map(e=>{const r=calc(e,U.y,U.m);return{'نام':e.name,'سال':U.y,'ماه':MN[U.m-1],'حقوق ماهانه':e.salary,'روز کارکرد':r.w,'جمع ساعت کار':+(r.wm/60).toFixed(2),'ساعت اضافه‌کاری':+(r.over/60).toFixed(2),'مبلغ اضافه‌کاری':Math.round(r.otPay),'ساعت کم‌کاری':+(r.short/60).toFixed(2),'کسر کم‌کاری':Math.round(r.shPay),'مرخصی استحقاقی (روز)':r.l,'مرخصی استعلاجی (روز)':r.sk,'غیبت و مازاد مرخصی (روز)':r.un+r.ex,'کسر غیبت':Math.round(r.unPay),'کسر استراحت مازاد':Math.round(r.brPay),'مساعده':Math.round(r.adv),'جریمه':Math.round(r.pen),'خالص پرداختی':Math.round(r.net)}});
@@ -291,8 +297,8 @@ async function exportXl(){
  add('مساعده',S.adv.map(A=>({'نام':eName(A.e),'سال':A.y,'ماه':A.m,'روز':A.d,'مبلغ':A.a})),H.v);
  add('جریمه',S.pen.map(A=>({'نام':eName(A.e),'سال':A.y,'ماه':A.m,'روز':A.d,'مبلغ':A.a,'علت':A.n||''})),H.p);
  try{const out=XLSX.write(wb,{bookType:'xlsx',type:'array'});
-  await dl.save({filename:'worktime-'+U.y+'-'+U.m+'.xlsx',data:new Blob([out])});toast('فایل اکسل آماده شد')}
- catch(e){if(!e||e.code!='declined')toast('ذخیره فایل انجام نشد')}}
+  await saveFile(new Blob([out],{type:XL_MIME}),'worktime-'+U.y+'-'+U.m+'.xlsx',XL_MIME);toast('فایل اکسل آماده شد')}
+ catch(e){if(e&&(e.code=='declined'||e.name=='AbortError'))return;toast('ذخیره فایل انجام نشد')}}
 function importXl(inp){
  const f=inp.files[0];if(!f)return;
  if(typeof XLSX=='undefined'){inp.value='';return toast('کتابخانه اکسل بارگذاری نشد')}
