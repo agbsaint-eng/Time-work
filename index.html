@@ -33,7 +33,18 @@ input[type=time],input[type=date]{-webkit-appearance:none;appearance:none;displa
 input[type=time]::-webkit-date-and-time-value,input[type=date]::-webkit-date-and-time-value{text-align:center;margin:0;min-width:0}
 input[type=time]::-webkit-datetime-edit,input[type=date]::-webkit-datetime-edit{padding:0}
 input:focus,select:focus{outline:2px solid var(--brand);outline-offset:0}
-.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
+.tw{position:relative}
+.tw .tv{display:flex;align-items:center;justify-content:center;height:46px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--ink);font-size:16px}
+.tw{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tw:focus-visible .tv{outline:2px solid var(--brand)}
+.tsh{position:fixed;inset:0;z-index:1000;background:rgba(0,0,0,.35);display:flex;align-items:flex-end}
+.tss{width:100%;background:var(--card);border-radius:20px 20px 0 0;padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px))}
+.tsw{position:relative;display:flex;direction:ltr;height:200px;margin-bottom:14px}
+.tsb{position:absolute;inset-inline:0;top:80px;height:40px;border-radius:10px;background:var(--line);opacity:.6;pointer-events:none}
+.tsc{flex:1;overflow-y:scroll;scroll-snap-type:y mandatory;padding:80px 0;scrollbar-width:none;position:relative}
+.tsc::-webkit-scrollbar{display:none}
+.tsc>div{height:40px;line-height:40px;text-align:center;font-size:20px;scroll-snap-align:center}
 .g3{display:grid;grid-template-columns:1fr 1.3fr 1.1fr;gap:8px}
 .g2>*,.g3>*,.row>*{min-width:0}
 .btn{padding:11px 16px;border-radius:12px;border:none;font:inherit;font-weight:600;cursor:pointer;background:var(--brand);color:#fff7f4;margin-top:12px;width:100%}
@@ -124,6 +135,24 @@ const fm=t=>{if(!t)return '';const[h,m]=String(t).split(':').map(Number);const m
  if(S.set.tf=='12')return fd((h%12||12)+':'+mm)+' '+(h<12?'صبح':'عصر');
  return fd((h<10?'0':'')+h+':'+mm)};
 const hmt=m=>{m=Math.round(m);const h=Math.floor(m/60),n=m%60;return (h?fa(h)+' ساعت':'')+(h&&n?' و ':'')+(n||!h?fa(n)+' دقیقه':'')};
+const TCB={t_i:v=>{U.i=v;tChg()},t_o:v=>{U.o=v;tChg()}};
+const tpv=id=>{const e=document.getElementById(id);return e?e.dataset.v:''};
+/* ورودی ساعت: کادر ثابت + چرخ انتخاب برنامه؛ ۲۴ ساعته یا صبح/عصر طبق تنظیمات */
+const tin=(id,v)=>`<div class="tw" id="${id}" data-v="${v||''}" role="button" tabindex="0" onclick="tsOpen('${id}')"><span class="tv">${v?fm(v):'--:--'}</span></div>`;
+function tsOpen(id){tsClose();const p=document.getElementById(id);if(!p)return;
+ const[h,m]=(p.dataset.v||'08:00').split(':').map(Number),t12=S.set.tf=='12',pad=x=>(x<10?'0':'')+x;
+ const cols=[{n:t12?12:24,sel:t12?(h%12||12)-1:h,lab:i=>fd(t12?i+1:pad(i))},{n:60,sel:m,lab:i=>fd(pad(i))}];
+ if(t12)cols.push({n:2,sel:h<12?0:1,lab:i=>i?'عصر':'صبح'});
+ const d=document.createElement('div');d.className='tsh';d.id='tsh';d.dataset.t=id;
+ d.innerHTML=`<div class="tss"><div class="tsw"><div class="tsb"></div>${cols.map(c=>`<div class="tsc">${Array.from({length:c.n},(_,i)=>`<div>${c.lab(i)}</div>`).join('')}</div>`).join('')}</div><div style="display:flex;gap:10px"><button class="btn s" style="margin:0" onclick="tsClose()">انصراف</button><button class="btn" style="margin:0" onclick="tsOk()">تأیید</button></div></div>`;
+ d.onclick=e=>{if(e.target===d)tsClose()};document.body.appendChild(d);
+ d.querySelectorAll('.tsc').forEach((el,k)=>{el.scrollTop=cols[k].sel*40});d._cols=cols}
+function tsClose(){const d=document.getElementById('tsh');if(d)d.remove()}
+function tsOk(){const d=document.getElementById('tsh');if(!d)return;const t12=S.set.tf=='12';
+ const ix=[...d.querySelectorAll('.tsc')].map((el,k)=>Math.max(0,Math.min(d._cols[k].n-1,Math.round(el.scrollTop/40))));
+ const h=t12?(ix[0]+1)%12+ix[2]*12:ix[0],v=(h<10?'0':'')+h+':'+(ix[1]<10?'0':'')+ix[1];
+ const p=document.getElementById(d.dataset.t);tsClose();if(!p)return;
+ p.dataset.v=v;p.querySelector('.tv').textContent=fm(v);if(TCB[p.id])TCB[p.id](v)}
 function wd(y,m,d){let b=0;for(let k=17;k<=24;k++){const t=Date.UTC(y+621,2,k),j=g2j(new Date(t));if(j[0]==y&&j[1]==1&&j[2]==1){b=t;break}}
  let n=d-1;for(let i=1;i<m;i++)n+=mlen(y,i);return (new Date(b+n*864e5).getUTCDay()+1)%7}
 const shName=id=>{const x=S.shifts.find(z=>z.id==id);return x?x.name:''};
@@ -160,14 +189,14 @@ function shiftCards(){
  ${S.shifts.map(x=>`<div class="row"><div><b>${esc(x.name)}</b><div class="mut">${fm(x.i)} تا ${fm(x.o)} (${hm((tm(x.o)-tm(x.i)+1440)%1440)})</div></div><span><button class="btn s sm" onclick="U.shid=${x.id};render()">ویرایش</button> <button class="btn s sm" onclick="delShift(${x.id})">حذف</button></span></div>`).join('')||'<div class="mut">شیفتی تعریف نشده</div>'}
  <h3 style="margin-top:14px">${sf.id?'ویرایش':'افزودن'} شیفت</h3>
  <label>نام شیفت</label><input id="sn_n" value="${esc(sf.name||'')}" placeholder="مثلاً شیفت عصر">
- <div class="g2"><div><label>شروع</label><input id="sn_i" type="time" value="${sf.i||'08:00'}"></div><div><label>پایان</label><input id="sn_o" type="time" value="${sf.o||'16:00'}"></div></div>
+ <div class="g2"><div><label>شروع</label>${tin('sn_i',sf.i||'08:00')}</div><div><label>پایان</label>${tin('sn_o',sf.o||'16:00')}</div></div>
  <button class="btn" onclick="saveShift()">ذخیره شیفت</button>${sf.id?'<button class="btn s" onclick="U.shid=\'\';render()">انصراف</button>':''}</div>
  <div class="card"><h3>برنامهٔ هفتگی پرسنل</h3>
  ${S.emps.length&&S.shifts.length?`<label>نفر</label><select onchange="U.se=this.value;render()">${opts(S.emps.map(x=>[x.id,esc(x.name)]),U.se)}</select>
  ${WD.map((n,i)=>`<div class="row"><span>${n}</span><select style="width:64%" onchange="setSch(${i},this.value)">${opts(shOpts(),sch[i]||'')}</select></div>`).join('')}
  <p class="mut">با انتخاب این فرد و تاریخ در بخش «ثبت»، شیفت همان روز هفته خودکار انتخاب می‌شود. در هر روز می‌توانید شیفت را دستی عوض کنید.</p>`:'<div class="mut">ابتدا پرسنل و شیفت تعریف کنید.</div>'}</div>
  `}
-function saveShift(){const n=$('#sn_n').value.trim(),i=$('#sn_i').value,o=$('#sn_o').value;
+function saveShift(){const n=$('#sn_n').value.trim(),i=tpv('sn_i'),o=tpv('sn_o');
  if(!n||!i||!o)return toast('نام و ساعت شیفت را وارد کنید');if(i==o)return toast('شروع و پایان یکسان است');
  const x=S.shifts.find(z=>z.id==U.shid);
  if(x){x.name=n;x.i=i;x.o=o}else S.shifts.push({id:Date.now(),name:n,i,o});
@@ -219,7 +248,7 @@ function view(){
   <label>نفر</label><select onchange="U.emp=this.value;pick()">${empOpts()}</select>
   ${dateBar()}
   <label>وضعیت</label><select onchange="U.t=this.value;render()">${opts(Object.entries(TY),U.t)}</select>
-  ${U.t=='w'?`${shiftBox()}<div class="g2"><div><label>ساعت ورود</label><input type="time" value="${U.i}" onchange="U.i=this.value;tChg()"></div><div><label>ساعت خروج</label><input type="time" value="${U.o}" onchange="U.o=this.value;tChg()"></div></div><label>مدت استراحت در این روز (مجاز: ${hmt(S.set.brk)})</label><div class="g2"><div><input id="bh" inputmode="numeric" placeholder="ساعت" value="${U.br>=60?fa(Math.floor(U.br/60)).replace(/٬/g,''):''}" oninput="brIn()"></div><div><input id="bm" inputmode="numeric" placeholder="دقیقه" value="${U.br%60?fa(U.br%60).replace(/٬/g,''):''}" oninput="brIn()"></div></div><div id="pv">${prev()+brPrev()}</div>`:''}
+  ${U.t=='w'?`${shiftBox()}<div class="g2"><div><label>ساعت ورود</label>${tin('t_i',U.i)}</div><div><label>ساعت خروج</label>${tin('t_o',U.o)}</div></div><label>مدت استراحت در این روز (مجاز: ${hmt(S.set.brk)})</label><div class="g2"><div><input id="bh" inputmode="numeric" placeholder="ساعت" value="${U.br>=60?fa(Math.floor(U.br/60)).replace(/٬/g,''):''}" oninput="brIn()"></div><div><input id="bm" inputmode="numeric" placeholder="دقیقه" value="${U.br%60?fa(U.br%60).replace(/٬/g,''):''}" oninput="brIn()"></div></div><div id="pv">${prev()+brPrev()}</div>`:''}
   <button class="btn" onclick="addRec()">ثبت</button></div>
   <div class="card"><h3>سوابق این ماه</h3>${list.map(R=>`<div class="row"><div><b>${fa(R.d)} ${MN[R.m-1]}</b><div class="mut">${R.t=='w'?fm(R.i)+' تا '+fm(R.o)+' ('+hm((tm(R.o)-tm(R.i)+1440)%1440)+')'+(R.sn?' — '+esc(R.sn):'')+(R.br?' — استراحت '+hmt(R.br):''):TY[R.t]}</div></div><button class="btn s sm" onclick="del('recs',${R.id})">حذف</button></div>`).join('')||'<div class="mut">موردی نیست</div>'}</div>`}
  if(U.tab=='rep'){
@@ -282,10 +311,10 @@ function view(){
  const s=S.set,F=(id,l,v)=>`<div><label>${l}</label><input id="${id}" inputmode="decimal" value="${fa(v).replace(/٬/g,'')}"></div>`;
  return shiftCards()+`<div class="card"><h3>تنظیمات محاسبه</h3>
   <label>مبنای عمومی محاسبه اضافه‌کاری (تومان؛ خالی = همان حقوق)</label><input id="s_base" inputmode="numeric" oninput="cm(this)" value="${cf(s.base)}">
-  <div class="g2">${F('s_std','ساعت کار روزانه',s.std)}${F('s_mh','ساعت کار ماهانه',s.mh)}${F('s_otm','ضریب اضافه‌کاری',s.otm)}${F('s_ltm','ضریب کسر کم‌کاری',s.ltm)}${F('s_tol','تلورانس (دقیقه)',s.tol)}${F('s_brkh','استراحت مجاز روزانه (ساعت)',Math.floor(s.brk/60))}${F('s_brkm','استراحت مجاز روزانه (دقیقه)',s.brk%60)}${F('s_dd','تقسیم حقوق روزانه بر',s.dd)}${F('s_ly','مرخصی سالانه (روز)',s.ly)}${F('s_lp','پرداخت هر روز مرخصی استفاده‌نشده (درصد حقوق روزانه)',s.lp)}</div>
+  <div class="g2">${F('s_std','ساعت کار روزانه',s.std)}${F('s_mh','ساعت کار ماهانه',s.mh)}${F('s_otm','ضریب اضافه‌کاری',s.otm)}${F('s_ltm','ضریب کسر کم‌کاری',s.ltm)}${F('s_tol','تلورانس (دقیقه)',s.tol)}${F('s_brkh','استراحت مجاز روزانه (ساعت)',Math.floor(s.brk/60))}${F('s_brkm','استراحت مجاز روزانه (دقیقه)',s.brk%60)}${F('s_dd','تقسیم حقوق روزانه بر',s.dd)}${F('s_ly','مرخصی سالانه (روز)',s.ly)}${F('s_lp','نرخ پرداخت مرخصی (٪ روزانه)',s.lp)}</div>
   <label>ماه پرداخت مرخصی استفاده‌نشده (پایان سال)</label><select id="s_lm"><option value="0"${!s.lm?' selected':''}>پرداخت نشود</option>${MN.map((n,i)=>`<option value="${i+1}"${s.lm==i+1?' selected':''}>${n}</option>`).join('')}</select>
   <label>تعداد روزهای ماه برای کسر روزانه</label><select id="s_da"><option value="1"${s.da?' selected':''}>خودکار از تقویم (۲۹ تا ۳۱ روز، طبق ماه شمسی)</option><option value="0"${s.da?'':' selected'}>عدد ثابت (فیلد «تقسیم حقوق روزانه بر»)</option></select>
-  <label>نمایش ساعت در فهرست‌ها و سوابق (انتخاب‌گر ساعت از تنظیم خود گوشی پیروی می‌کند)</label><select id="s_tf"><option value="24"${s.tf!='12'?' selected':''}>۲۴ ساعته (مثلاً ۱۶:۰۰)</option><option value="12"${s.tf=='12'?' selected':''}>صبح / عصر (مثلاً ۴:۰۰ عصر)</option></select>
+  <label>نمایش ساعت</label><select id="s_tf"><option value="24"${s.tf!='12'?' selected':''}>۲۴ ساعته (مثلاً ۱۶:۰۰)</option><option value="12"${s.tf=='12'?' selected':''}>صبح / عصر (مثلاً ۴:۰۰ عصر)</option></select>
   <label>مبنای مقایسهٔ ساعت کارکرد</label><select id="s_bs"><option value="std"${s.bs!='shift'?' selected':''}>ساعت کار روزانه عمومی (جابه‌جایی شیفت با ساعت واقعی حساب می‌شود)</option><option value="shift"${s.bs=='shift'?' selected':''}>طول همان شیفت</option></select>
   <p class="mut">اضافه‌کاری ساعتی = مبنا ÷ ساعت ماهانه × ضریب. کسر ساعتی = حقوق ÷ ساعت ماهانه × ضریب کسر. تفاوت کمتر از تلورانس نادیده گرفته می‌شود. حقوق بر اساس روزهای ثبت‌شده محاسبه می‌شود: روزهای کارکرد، مرخصی استحقاقی و استعلاجی حقوق دارند و روزهای ثبت‌نشده یا غیبت کسر می‌شوند. مانده مرخصی سال در «ماه پرداخت» به‌صورت نقدی با درصدی که تعیین کرده‌اید پرداخت می‌شود. مرخصی بیش از مانده سال، مثل مرخصی بدون حقوق کسر می‌شود. استراحت بیش از مقدار مجاز روزانه، ساعتی مثل کم‌کاری (حقوق ÷ ساعت ماهانه × ضریب کسر) کسر می‌شود و جدا از ساعت ورود و خروج حساب می‌شود.</p>
   <button class="btn" onclick="saveSet()">ذخیره تنظیمات</button></div>
@@ -315,7 +344,7 @@ function delEmp(id){if(!confirm('این فرد و تمام سوابقش حذف �
  S.emps=S.emps.filter(e=>e.id!=id);S.recs=S.recs.filter(r=>r.e!=id);S.adv=S.adv.filter(a=>a.e!=id);S.pen=S.pen.filter(a=>a.e!=id);for(const k in S.slips)if(k.startsWith(id+'_'))delete S.slips[k];save();render()}
 function saveSet(){const g=id=>num($('#'+id).value),s=S.set;
  const p=id=>Math.max(0,g(id));
- s.base=p('s_base');s.std=p('s_std')||8;s.mh=p('s_mh')||220;s.otm=p('s_otm')||1;s.ltm=p('s_ltm');s.tol=p('s_tol');s.brk=p('s_brkh')*60+p('s_brkm');s.tf=$('#s_tf').value;s.dd=p('s_dd')||30;s.da=$('#s_da').value=='1'?1:0;s.ly=p('s_ly');s.lp=p('s_lp');s.lm=+$('#s_lm').value;s.bs=$('#s_bs').value;
+ s.base=p('s_base');s.std=p('s_std')||8;s.mh=p('s_mh')||220;s.otm=p('s_otm')||1;s.ltm=p('s_ltm');s.tol=p('s_tol');s.brk=p('s_brkh')*60+p('s_brkm');s.tf=$('#s_tf').value=='12'?'12':'24';s.dd=p('s_dd')||30;s.da=$('#s_da').value=='1'?1:0;s.ly=p('s_ly');s.lp=p('s_lp');s.lm=+$('#s_lm').value;s.bs=$('#s_bs').value;
  save();render();toast('تنظیمات ذخیره شد')}
 const TL={w:'کارکرد',l:'مرخصی استحقاقی',s:'مرخصی استعلاجی',u:'غیبت'};
 const TR=Object.fromEntries(Object.entries(TL).map(([k,v])=>[v,k]));
